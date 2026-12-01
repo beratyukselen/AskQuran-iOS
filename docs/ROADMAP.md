@@ -1,0 +1,32 @@
+# Delivery Roadmap — AskQuran (`Kuran'a Sor`)
+
+Each milestone is broken down into focused, reviewable Pull Requests. No work is committed directly to `main` after initial bootstrap.
+
+---
+
+## Phase 0 — Engineering Foundation & Repo Hygiene
+
+- [ ] **PR #1 (`docs/project-foundation`):** Add PRD, System Architecture, Roadmap, ADRs (`001`, `002`), and `AGENTS.md`.
+- [ ] **PR #2 (`chore/xcode-modular-skeleton`):** Create iOS 17+ / Swift 6 Xcode project with Local Swift Packages (`QuranCore`, `CoreNetworking`, `DesignSystem`), String Catalogs (`en`/`tr`), and `swift-format` / SwiftLint config.
+- [ ] **PR #3 (`ci/github-actions`):** Add GitHub Actions workflow to build packages + app and run Swift Testing suites on every PR.
+
+## Phase 1 — Local Quran Engine & Design System
+
+- [ ] **PR #4 (`feat/quran-sqlite-corpus`):** Build reproducible data-ingestion script to package the verified 6,236-verse corpus (Arabic + curated TR & EN translations + FTS5 index) into a bundled read-only `quran.sqlite` database.
+- [ ] **PR #5 (`feat/quran-core-repository`):** Implement `QuranCore` domain models, `VerseReference` parser, GRDB-backed `SQLiteQuranRepository`, `FetchVerseContextUseCase` (`±3` verses), and comprehensive unit tests.
+- [ ] **PR #6 (`feat/design-system`):** Build `DesignSystem` package (color tokens, typography scale with Dynamic Type, dark mode, `VerseCardView`, prompt chips, loading/error states).
+
+## Phase 2 — Backend RAG Pipeline (Supabase + Gemini)
+
+- [ ] **PR #7 (`feat/supabase-pgvector-schema`):** Add Supabase PostgreSQL migration for `verses`, `verse_embeddings` (`pgvector`), `semantic_cache`, and `hybrid_search_verses` RPC function + embedding seeding script.
+- [ ] **PR #8 (`feat/edge-function-ask`):** Implement `/ask` Supabase Edge Function (rate limiting, crisis guardrail, hybrid search, strict Quran-only Gemini 2.5 Flash prompt, citation whitelist validator, SSE streaming) + `/report` endpoint.
+
+## Phase 3 — Core iOS Networking & Chat Experience
+
+- [ ] **PR #9 (`feat/core-networking-sse`):** Implement native `URLSession` `HTTPClient`, SSE `AsyncThrowingStream` parser (handling UTF-8 chunk splits and cancellation), and deterministic unit tests using custom `URLProtocol` mocks.
+- [ ] **PR #10 (`feat/chat-experience`):** Implement `ChatView`, `ChatViewModel`, streaming markdown + inline verified `VerseCardView` rendering, `VerseContextSheet` (`±3` verses), cold-start suggestions, and Report Response flow.
+- [ ] **PR #11 (`feat/history-bookmarks-settings`):** Integrate `SwiftData` for local chat history & bookmarked verses, plus `SettingsView` (translation picker, Arabic text toggle, methodology disclaimer).
+
+## Phase 4 — Polish, Accessibility & App Store Readiness
+
+- [ ] **PR #12 (`chore/polish-localization-tests`):** Complete EN/TR localization audit, VoiceOver & Dynamic Type audit, UI tests for critical flows, App Store metadata/screenshots, and TestFlight release checklist.
