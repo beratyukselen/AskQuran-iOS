@@ -1,0 +1,50 @@
+included:
+  - AskQuranApp
+  - AskQuranAppTests
+  - LocalPackages
+
+excluded:
+  - .build
+  - DerivedData
+  - LocalPackages/**/.build
+
+analyzer_rules:
+  - unused_import
+
+opt_in_rules:
+  - closure_end_indentation
+  - closure_spacing
+  - empty_count
+  - empty_string
+  - explicit_init
+  - fatal_error_message
+  - first_where
+  - force_unwrapping
+  - modifier_order
+  - sorted_imports
+  - toggle_bool
+
+disabled_rules:
+  - trailing_comma
+
+line_length:
+  warning: 110
+  error: 130
+  ignores_comments: true
+  ignores_urls: true
+
+type_body_length:
+  warning: 300
+  error: 450
+
+function_body_length:
+  warning: 50
+  error: 80
+
+identifier_name:
+  min_length:
+    warning: 2
+  excluded:
+    - id
+    - en
+    - tr
