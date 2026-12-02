@@ -1,0 +1,132 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "app.title" : {
+      "comment" : "Main navigation title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "AskQuran"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kuran'a Sor"
+          }
+        }
+      }
+    },
+    "chat.disclaimer" : {
+      "comment" : "Neutral methodology disclaimer shown on the chat home screen.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Answers are grounded strictly in the text of the Quran—no hadith or external commentary. For study and exploration, not religious rulings."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cevaplar yalnızca Kur'an metnine dayanır; hadis veya haricî rivayet içermez. Araştırma amaçlıdır, dinî hüküm (fetva) yerine geçmez."
+          }
+        }
+      }
+    },
+    "chat.empty.subtitle" : {
+      "comment" : "Subtitle on the empty chat landing screen.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ask any question and explore verified Quranic verses directly in context."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aklındaki soruyu sor, doğrulanmış Kur'an ayetlerini bağlamıyla birlikte keşfet."
+          }
+        }
+      }
+    },
+    "chat.empty.title" : {
+      "comment" : "Heading on the empty chat landing screen.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Explore the Quran Directly"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kur'an'ı Doğrudan Keşfet"
+          }
+        }
+      }
+    },
+    "chat.suggestion.gratitude" : {
+      "comment" : "Cold-start suggested prompt about gratitude.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What does the Quran say about gratitude?"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kur'an'da şükür ile ilgili ayetler nelerdir?"
+          }
+        }
+      }
+    },
+    "chat.suggestion.justice" : {
+      "comment" : "Cold-start suggested prompt about justice and others' rights.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What does the Quran say about justice and others' rights?"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kul hakkı ve adalet Kur'an'da nasıl geçer?"
+          }
+        }
+      }
+    },
+    "chat.suggestion.patience" : {
+      "comment" : "Cold-start suggested prompt about patience.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Which verses speak about patience during hardship?"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zorluk anında sabır hakkında hangi ayetler vardır?"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}
