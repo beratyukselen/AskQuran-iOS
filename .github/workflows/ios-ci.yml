@@ -33,6 +33,9 @@ jobs:
       - name: Test DesignSystem package
         run: swift test --package-path LocalPackages/DesignSystem
 
+      - name: Test corpus builder scripts
+        run: python3 -m unittest discover -s scripts/tests -v
+
       - name: Run swift-format lint
         run: |
           xcrun swift-format lint \
