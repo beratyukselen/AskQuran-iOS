@@ -1,5 +1,7 @@
 # AskQuran (`Kuran'a Sor`) — iOS
 
+[![iOS CI](https://github.com/beratyukselen/AskQuran-iOS/actions/workflows/ios-ci.yml/badge.svg)](https://github.com/beratyukselen/AskQuran-iOS/actions/workflows/ios-ci.yml)
+
 > A verse-only Quran Q&A assistant for iOS. Every answer is grounded strictly in the text of the Quran—no hadith, no external narrations, no sectarian commentary, and zero hallucinated citations.
 
 ## Overview

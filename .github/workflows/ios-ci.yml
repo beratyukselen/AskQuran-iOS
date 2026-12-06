@@ -1,0 +1,85 @@
+name: iOS CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  swift-packages-and-lint:
+    name: Swift Packages & Format Lint
+    runs-on: macos-15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Print toolchain versions
+        run: |
+          xcodebuild -version
+          swift --version
+
+      - name: Test QuranCore package
+        run: swift test --package-path LocalPackages/QuranCore
+
+      - name: Test CoreNetworking package
+        run: swift test --package-path LocalPackages/CoreNetworking
+
+      - name: Test DesignSystem package
+        run: swift test --package-path LocalPackages/DesignSystem
+
+      - name: Run swift-format lint
+        run: |
+          xcrun swift-format lint \
+            --configuration .swift-format \
+            --strict \
+            --recursive \
+            AskQuranApp \
+            AskQuranAppTests \
+            LocalPackages/QuranCore/Sources \
+            LocalPackages/QuranCore/Tests \
+            LocalPackages/CoreNetworking/Sources \
+            LocalPackages/CoreNetworking/Tests \
+            LocalPackages/DesignSystem/Sources \
+            LocalPackages/DesignSystem/Tests
+
+      - name: Run SwiftLint
+        run: |
+          if command -v swiftlint >/dev/null 2>&1; then
+            swiftlint lint --strict
+          else
+            echo "SwiftLint not preinstalled; skipping optional SwiftLint step."
+          fi
+
+  ios-app-build-and-test:
+    name: iOS App Build & Unit Tests
+    runs-on: macos-15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Print toolchain versions
+        run: |
+          xcodebuild -version
+          swift --version
+
+      - name: Resolve available iPhone Simulator
+        id: simulator
+        run: |
+          SIM_ID=$(xcrun simctl list devices available iPhone -j | python3 -c "import json, sys; devices = json.load(sys.stdin)['devices']; candidates = [d for rt, ds in sorted(devices.items(), reverse=True) if 'iOS' in rt for d in ds if d.get('isAvailable') and 'iPhone' in d.get('name', '')]; assert candidates, 'No available iOS iPhone Simulator found'; print(candidates[0]['udid'])")
+          echo "udid=$SIM_ID" >> "$GITHUB_OUTPUT"
+          echo "Selected Simulator UDID: $SIM_ID"
+
+      - name: Build and test AskQuranApp on iOS Simulator
+        run: |
+          xcodebuild test \
+            -project AskQuran.xcodeproj \
+            -scheme AskQuranApp \
+            -destination "platform=iOS Simulator,id=${{ steps.simulator.outputs.udid }}" \
+            -only-testing:AskQuranAppTests \
+            CODE_SIGNING_ALLOWED=NO
