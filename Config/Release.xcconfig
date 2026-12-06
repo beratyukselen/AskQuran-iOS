@@ -1,0 +1,4 @@
+#include "Base.xcconfig"
+
+// Production BFF endpoint (non-secret).
+API_BASE_URL = https:/$()/api.askquran.example/functions/v1

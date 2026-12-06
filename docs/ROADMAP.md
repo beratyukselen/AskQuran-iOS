@@ -6,7 +6,7 @@ Each milestone is broken down into focused, reviewable Pull Requests. No work is
 
 ## Phase 0 — Engineering Foundation & Repo Hygiene
 
-- [ ] **PR #1 (`docs/project-foundation`):** Add PRD, System Architecture, Roadmap, ADRs (`001`, `002`), and `AGENTS.md`.
+- [x] **PR #1 (`docs/project-foundation`):** Add PRD, System Architecture, Roadmap, ADRs (`001`, `002`), and `AGENTS.md`.
 - [ ] **PR #2 (`chore/xcode-modular-skeleton`):** Create iOS 17+ / Swift 6 Xcode project with Local Swift Packages (`QuranCore`, `CoreNetworking`, `DesignSystem`), String Catalogs (`en`/`tr`), and `swift-format` / SwiftLint config.
 - [ ] **PR #3 (`ci/github-actions`):** Add GitHub Actions workflow to build packages + app and run Swift Testing suites on every PR.
 
