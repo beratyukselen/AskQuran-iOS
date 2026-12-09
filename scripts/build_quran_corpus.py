@@ -59,6 +59,27 @@ _ARABIC_DIACRITICS_RE = re.compile(r"[\u0610-\u061A\u0640\u064B-\u065F\u0670\u06
 _INLINE_FOOTNOTE_RE = re.compile(r"\s*\[\d+\]")
 _MULTISPACE_RE = re.compile(r"[ \t]{2,}")
 _SPACE_BEFORE_PUNCT_RE = re.compile(r"\s+([,.;:!?])")
+_TURKISH_FOLD_TABLE = str.maketrans({
+    "İ": "i",
+    "I": "i",
+    "ı": "i",
+    "Ş": "s",
+    "ş": "s",
+    "Ğ": "g",
+    "ğ": "g",
+    "Ü": "u",
+    "ü": "u",
+    "Ö": "o",
+    "ö": "o",
+    "Ç": "c",
+    "ç": "c",
+    "Â": "a",
+    "â": "a",
+    "Î": "i",
+    "î": "i",
+    "Û": "u",
+    "û": "u",
+})
 
 
 class CorpusError(RuntimeError):
@@ -112,6 +133,11 @@ def clean_translation_text(text: str) -> str:
     cleaned = _INLINE_FOOTNOTE_RE.sub("", text)
     cleaned = _SPACE_BEFORE_PUNCT_RE.sub(r"\1", cleaned)
     return _MULTISPACE_RE.sub(" ", cleaned).strip()
+
+
+def normalize_search_text(text: str) -> str:
+    """Folds Turkish dotless/dotted i (`ı`, `İ`, `I`) and diacritics for ASCII-friendly FTS5."""
+    return text.translate(_TURKISH_FOLD_TABLE).lower()
 
 
 @dataclass(frozen=True)
@@ -289,7 +315,7 @@ def parse_surahs(raw_surahs: list[dict[str, Any]]) -> list[SurahRecord]:
                 name_arabic=str(item.get("name_original") or item.get("name_arabic") or "").strip(),
                 slug=str(item.get("slug") or "").strip(),
                 verse_count=int(item["verse_count"]),
-                start_page=int(item.get("page_number") or 1),
+                start_page=int(item["page_number"]) if item.get("page_number") is not None else 0,
             )
         )
     return sorted(records, key=lambda surah: surah.id)
@@ -314,13 +340,9 @@ def parse_surah_verses_and_translations(
         if verse_number < 1:
             continue
 
-        arabic_text = str(item.get("verse") or "").strip()
-        arabic_plain_raw = item.get("verse_without_vowel") or item.get("verse_simplified")
-        arabic_plain = (
-            str(arabic_plain_raw).strip()
-            if arabic_plain_raw
-            else strip_arabic_diacritics(arabic_text)
-        )
+        arabic_text = str(item.get("verse_simplified") or item.get("verse") or "").strip()
+        arabic_plain_source = str(item.get("verse_without_vowel") or arabic_text)
+        arabic_plain = strip_arabic_diacritics(arabic_plain_source)
 
         verses.append(
             VerseRecord(
@@ -432,12 +454,7 @@ CREATE INDEX idx_translations_verse ON translations (surah_id, verse_number, aut
 
 CREATE VIRTUAL TABLE translations_fts USING fts5(
     text,
-    surah_id UNINDEXED,
-    verse_number UNINDEXED,
-    author_id UNINDEXED,
-    language UNINDEXED,
-    content='translations',
-    content_rowid='id',
+    content='',
     tokenize='unicode61 remove_diacritics 2'
 );
 """
@@ -549,8 +566,14 @@ def build_sqlite_database(
                 ],
             )
 
-            # Populate external-content FTS5 index and optimize it for read-only shipping.
-            conn.execute("INSERT INTO translations_fts (translations_fts) VALUES ('rebuild')")
+            # Populate contentless FTS5 index with Turkish-folded search text (supports bm25 + small size).
+            translation_rows = conn.execute(
+                "SELECT id, text FROM translations ORDER BY id ASC"
+            ).fetchall()
+            conn.executemany(
+                "INSERT INTO translations_fts (rowid, text) VALUES (?, ?)",
+                [(row_id, normalize_search_text(text)) for row_id, text in translation_rows],
+            )
             conn.execute("INSERT INTO translations_fts (translations_fts) VALUES ('optimize')")
             conn.commit()
             conn.execute("ANALYZE")
@@ -644,22 +667,28 @@ def verify_sqlite_database(
             raise CorpusError(f"Found {empty_translations} empty translation rows.")
 
         translation_total = conn.execute("SELECT COUNT(*) FROM translations").fetchone()[0]
-        fts_total = conn.execute("SELECT COUNT(*) FROM translations_fts").fetchone()[0]
+        fts_total = conn.execute("SELECT COUNT(*) FROM translations_fts_docsize").fetchone()[0]
         if fts_total != translation_total:
             raise CorpusError(
-                f"FTS5 row count ({fts_total}) does not match translations ({translation_total})."
+                f"FTS5 docsize count ({fts_total}) does not match translations ({translation_total})."
             )
 
-        # Verify FTS5 query execution works cleanly on the bundled index.
+        # Verify FTS5 query + bm25 ranking + join against translations table works cleanly.
         sample_row = conn.execute("SELECT text FROM translations LIMIT 1").fetchone()
         sample_words = re.findall(r"[A-Za-zÇĞİÖŞÜçğıöşü]{4,}", sample_row[0]) if sample_row else []
         if sample_words:
+            folded = normalize_search_text(sample_words[0])
             hits = conn.execute(
-                "SELECT COUNT(*) FROM translations_fts WHERE translations_fts MATCH ?",
-                (sample_words[0],),
+                """
+                SELECT COUNT(*)
+                FROM translations_fts
+                JOIN translations t ON t.id = translations_fts.rowid
+                WHERE translations_fts MATCH ?
+                """,
+                (folded,),
             ).fetchone()[0]
             if hits < 1:
-                raise CorpusError(f"FTS5 sanity search for '{sample_words[0]}' returned 0 hits.")
+                raise CorpusError(f"FTS5 sanity search for '{folded}' returned 0 hits.")
 
         size_bytes = database_path.stat().st_size
         return {

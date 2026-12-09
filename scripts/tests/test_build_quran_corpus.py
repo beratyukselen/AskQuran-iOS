@@ -164,18 +164,38 @@ class TestPayloadParsingAndSQLiteBuild(unittest.TestCase):
             self.assertEqual(summary["translations"], 4)
             self.assertEqual(summary["license"], "CC BY-NC-SA 4.0")
 
-            # Verify Turkish diacritic-insensitive FTS5 matching (`sukur` matches `şükür`).
+            # Verify Turkish dotless-i (`sabir` -> `sabır`) & diacritic (`sukur` -> `şükür`) FTS5 search.
             conn = sqlite3.connect(db_path)
             try:
-                tr_hits = conn.execute(
-                    "SELECT surah_id, verse_number FROM translations_fts "
-                    "WHERE translations_fts MATCH 'sukur'"
+                tr_sukur = conn.execute(
+                    """
+                    SELECT t.surah_id, t.verse_number
+                    FROM translations_fts
+                    JOIN translations t ON t.id = translations_fts.rowid
+                    WHERE translations_fts MATCH ?
+                    """,
+                    (corpus.normalize_search_text("sukur"),),
+                ).fetchall()
+                tr_sabir = conn.execute(
+                    """
+                    SELECT t.surah_id, t.verse_number
+                    FROM translations_fts
+                    JOIN translations t ON t.id = translations_fts.rowid
+                    WHERE translations_fts MATCH ?
+                    """,
+                    (corpus.normalize_search_text("sabir"),),
                 ).fetchall()
                 en_hits = conn.execute(
-                    "SELECT surah_id, verse_number FROM translations_fts "
-                    "WHERE translations_fts MATCH 'patience'"
+                    """
+                    SELECT t.surah_id, t.verse_number
+                    FROM translations_fts
+                    JOIN translations t ON t.id = translations_fts.rowid
+                    WHERE translations_fts MATCH ?
+                    """,
+                    (corpus.normalize_search_text("patience"),),
                 ).fetchall()
-                self.assertEqual(tr_hits, [(1, 1)])
+                self.assertEqual(tr_sukur, [(1, 1)])
+                self.assertEqual(tr_sabir, [(1, 2)])
                 self.assertEqual(en_hits, [(1, 2)])
             finally:
                 conn.close()

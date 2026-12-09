@@ -33,8 +33,10 @@ jobs:
       - name: Test DesignSystem package
         run: swift test --package-path LocalPackages/DesignSystem
 
-      - name: Test corpus builder scripts
-        run: python3 -m unittest discover -s scripts/tests -v
+      - name: Test corpus builder scripts and verify bundled quran.sqlite
+        run: |
+          python3 -m unittest discover -s scripts/tests -v
+          python3 scripts/build_quran_corpus.py verify --database AskQuranApp/Resources/quran.sqlite
 
       - name: Run swift-format lint
         run: |
