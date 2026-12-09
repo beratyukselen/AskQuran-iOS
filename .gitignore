@@ -50,6 +50,14 @@ Config/Secrets.xcconfig
 supabase/.temp/
 supabase/.branches/
 
+# Offline corpus builder cache (raw API responses & temporary SQLite outputs)
+scripts/.cache/
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+__pycache__/
+*.pyc
+
 # Editor / IDE
 .vscode/
 .idea/

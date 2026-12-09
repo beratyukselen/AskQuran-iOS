@@ -45,3 +45,9 @@ Instead of relying on an LLM's memory to quote scripture, the app combines a **R
 - All changes land via feature branches (`feat/...`, `fix/...`, `docs/...`, `chore/...`) and Pull Requests.
 - Commits follow [Conventional Commits](https://www.conventionalcommits.org/).
 - All code, comments, commit messages, PR descriptions, and technical docs are written in English.
+
+## Data Source & Attribution
+
+- Quran text, transliterations, and curated Turkish/English translations in the bundled offline corpus (`quran.sqlite`) are sourced at build time from [Açık Kuran](https://acikkuran.com) (`https://api.acikkuran.com/v1`), licensed under [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/).
+- AskQuran (`Kuran'a Sor`) is a free, ad-free, non-commercial study application.
+
