@@ -14,7 +14,7 @@ struct ChatHomeView: View {
                 VStack(alignment: .leading, spacing: AppSpacing.lg) {
                     headerSection
                     suggestionsSection
-                    disclaimerCard
+                    MethodologyBannerView(text: "chat.disclaimer")
                 }
                 .padding(AppSpacing.md)
             }
@@ -39,31 +39,11 @@ struct ChatHomeView: View {
     private var suggestionsSection: some View {
         VStack(alignment: .leading, spacing: AppSpacing.sm) {
             ForEach(viewModel.suggestedPrompts) { prompt in
-                HStack(spacing: AppSpacing.sm) {
-                    Image(systemName: "book.pages")
-                        .foregroundStyle(AppColors.accent)
-                        .accessibilityHidden(true)
-
-                    Text(LocalizedStringKey(prompt.localizationKey))
-                        .font(AppTypography.body)
-                        .foregroundStyle(AppColors.primaryText)
-                        .multilineTextAlignment(.leading)
-
-                    Spacer(minLength: 0)
+                PromptSuggestionChip(title: LocalizedStringKey(prompt.localizationKey)) {
+                    // Connected to live chat composer in Phase 3 (PR #10).
                 }
-                .padding(AppSpacing.md)
-                .background(AppColors.surface, in: RoundedRectangle(cornerRadius: AppRadius.md))
             }
         }
-    }
-
-    private var disclaimerCard: some View {
-        Text("chat.disclaimer")
-            .font(AppTypography.caption)
-            .foregroundStyle(AppColors.secondaryText)
-            .padding(AppSpacing.md)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(AppColors.elevatedSurface, in: RoundedRectangle(cornerRadius: AppRadius.sm))
     }
 }
 

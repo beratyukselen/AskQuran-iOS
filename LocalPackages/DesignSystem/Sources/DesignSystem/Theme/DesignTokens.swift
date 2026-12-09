@@ -18,10 +18,15 @@ public enum AppRadius {
     public static let pill: CGFloat = 999
 }
 
-/// Semantic adaptive color tokens for Light and Dark appearances.
+/// Semantic adaptive color tokens supporting Light and Dark appearances.
 public enum AppColors {
     public static let accent = Color(red: 0.09, green: 0.43, blue: 0.36)
+    public static let accentSoft = Color(red: 0.09, green: 0.43, blue: 0.36).opacity(0.12)
     public static let secondaryAccent = Color(red: 0.72, green: 0.56, blue: 0.28)
+    public static let userBubble = Color(red: 0.09, green: 0.43, blue: 0.36)
+    public static let userBubbleText = Color.white
+    public static let errorTint = Color.red
+    public static let errorBackground = Color.red.opacity(0.10)
     public static let primaryText = Color.primary
     public static let secondaryText = Color.secondary
 
@@ -43,7 +48,9 @@ public enum AppTypography {
     public static let screenTitle = Font.title2.weight(.semibold)
     public static let sectionTitle = Font.headline
     public static let body = Font.body
+    public static let verseArabic = Font.title3.weight(.regular)
     public static let verseBody = Font.system(.body, design: .serif)
     public static let citationBadge = Font.caption.weight(.semibold)
     public static let caption = Font.caption
+    public static let footnote = Font.footnote
 }
