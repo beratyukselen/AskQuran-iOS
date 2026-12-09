@@ -1,12 +1,12 @@
 import Foundation
 
-/// A validated reference to a specific verse in the Quran (`surah:ayah`).
+/// A canonically validated reference to a specific verse in the Quran (`surah:ayah`).
 public struct VerseReference: Hashable, Sendable, Codable, Comparable, CustomStringConvertible {
     public let surah: Int
     public let ayah: Int
 
     public init?(surah: Int, ayah: Int) {
-        guard (1...114).contains(surah), ayah >= 1 else {
+        guard QuranCanon.isValid(surah: surah, ayah: ayah) else {
             return nil
         }
         self.surah = surah
