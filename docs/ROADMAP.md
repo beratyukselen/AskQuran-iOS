@@ -13,7 +13,7 @@ Each milestone is broken down into focused, reviewable Pull Requests. No work is
 ## Phase 1 — Local Quran Engine & Design System
 
 - [x] **PR #4 (`feat/quran-sqlite-corpus`):** Build reproducible data-ingestion script to package the verified 6,236-verse corpus (Arabic + curated TR & EN translations + FTS5 index) into a bundled read-only `quran.sqlite` database.
-- [ ] **PR #5 (`feat/quran-core-repository`):** Implement `QuranCore` domain models, `VerseReference` parser, GRDB-backed `SQLiteQuranRepository`, `FetchVerseContextUseCase` (`±3` verses), and comprehensive unit tests.
+- [x] **PR #5 (`feat/quran-core-repository`):** Implement `QuranCore` domain models, `VerseReference` parser, GRDB-backed `SQLiteQuranRepository`, `FetchVerseContextUseCase` (`±3` verses), and comprehensive unit tests.
 - [ ] **PR #6 (`feat/design-system`):** Build `DesignSystem` package (color tokens, typography scale with Dynamic Type, dark mode, `VerseCardView`, prompt chips, loading/error states).
 
 ## Phase 2 — Backend RAG Pipeline (Supabase + Gemini)
