@@ -33,7 +33,7 @@ struct AppDependencyContainerTests {
     func resolvesLiveEnvironmentFromHostBundle() {
         let environment = AppEnvironment.live()
         #expect(environment.apiBaseURL.scheme == "https")
-        #expect(environment.apiBaseURL.absoluteString.contains("staging.askquran.example"))
+        #expect(environment.apiBaseURL.absoluteString.hasSuffix(".supabase.co/functions/v1"))
     }
 
     @Test("Falls back cleanly when bundle omits AskQuranAPIBaseURL")

@@ -6,24 +6,51 @@ Backend-for-Frontend (BFF) infrastructure for **AskQuran** (`Kuran'a Sor`) as de
 
 - **Database:** PostgreSQL + `pgvector` (768-dim L2-normalized `gemini-embedding-001` vectors + HNSW cosine index).
 - **Hybrid Retrieval:** `public.hybrid_search_verses` combines semantic cosine similarity with PostgreSQL full-text search (`turkish` / `english` stemming) via **Reciprocal Rank Fusion (RRF)**.
-- **Caching & Compliance:** `public.semantic_cache` serves high-similarity repeated questions; `public.response_reports` stores user flags for App Store compliance.
-- **Security:** Row Level Security (RLS) is enabled on all tables with zero anonymous write access. All client requests enter through Supabase Edge Functions using server-side secrets.
+- **Caching & Compliance:** `public.semantic_cache` serves high-similarity repeated standalone questions (`>= 0.95` cosine similarity); `public.response_reports` stores user flags for App Store compliance.
+- **Edge Functions (Zero-Dependency Deno):**
+  - `POST /functions/v1/ask` — Sliding-window rate limit, bilingual self-harm/crisis guardrail, query embedding, semantic cache lookup, hybrid RRF search, grounded Gemini SSE streaming (`GEMINI_MODEL`, default `gemini-3.5-flash-lite`), and `StreamingCitationSanitizer` enforcing the canonical 6,236-verse + retrieved-context whitelist before bytes reach the wire.
+  - `POST /functions/v1/report` — Validates and persists user-flagged responses to `public.response_reports`.
+- **Security:** Row Level Security (RLS) is enabled on all tables with zero anonymous table access. All client requests enter through Supabase Edge Functions using server-side secrets (`GEMINI_API_KEY` never ships in the iOS binary).
 
-## Setup & Seeding
+## SSE Event Contract (`/functions/v1/ask`)
 
-1. Apply the initial migration (`supabase/migrations/20261209000001_initial_quran_rag_schema.sql`) via Supabase SQL Editor or Supabase CLI (`supabase db push`).
+```text
+event: meta
+data: {"cached":false,"model":"gemini-3.5-flash-lite","promptVersion":"v1","retrievedCount":14}
+
+event: delta
+data: {"text":"Kur'an metnine göre... [[17:32]]"}
+
+event: citations
+data: {"references":["17:32","25:68"]}
+
+event: done
+data: {"finishReason":"STOP"}
+```
+
+On mid-stream failures, the server emits `event: error` with `{ code, message }` without exposing internal stack traces or secrets.
+
+## Setup, Testing & Deployment
+
+1. Apply migrations in `supabase/migrations/` in chronological order via Supabase SQL Editor or `npx supabase db push`.
 2. Add your local-only secrets to `.env` (never commit `.env`):
    ```bash
    GEMINI_API_KEY=AIza...
    SUPABASE_URL=https://<project-ref>.supabase.co
-   SUPABASE_SERVICE_ROLE_KEY=eyJ...
+   SUPABASE_SECRET_KEY=sb_secret_...
    ```
 3. Embed and upsert all 6,236 canonical verses from `AskQuranApp/Resources/quran.sqlite`:
    ```bash
    python3 scripts/seed_supabase_vectors.py seed
    ```
-4. Smoke-test live hybrid semantic + lexical retrieval:
+4. Run Edge Function typechecks and unit tests offline with Deno:
    ```bash
-   python3 scripts/seed_supabase_vectors.py test-search "Kul hakkı yemenin cezası nedir?" --language tr
-   python3 scripts/seed_supabase_vectors.py test-search "What does the Quran say about patience?" --language en
+   deno check supabase/functions/ask/index.ts supabase/functions/report/index.ts
+   deno test supabase/functions
+   ```
+5. Configure Edge Function secrets and deploy:
+   ```bash
+   npx supabase secrets set GEMINI_API_KEY="AIza..." GEMINI_MODEL="gemini-3.5-flash-lite" --project-ref <project-ref>
+   npx supabase functions deploy ask --no-verify-jwt --project-ref <project-ref>
+   npx supabase functions deploy report --no-verify-jwt --project-ref <project-ref>
    ```
