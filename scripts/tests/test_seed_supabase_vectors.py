@@ -53,6 +53,19 @@ class TestVectorSeederUtilities(unittest.TestCase):
     def test_format_pgvector_literal(self) -> None:
         self.assertEqual(seeder.format_pgvector([0.5, -0.25]), "[0.5000000,-0.2500000]")
 
+    def test_supabase_auth_headers_support_modern_and_legacy_keys(self) -> None:
+        modern = seeder._supabase_auth_headers("sb_secret_abc123")
+        self.assertEqual(modern, {"apikey": "sb_secret_abc123"})
+
+        legacy = seeder._supabase_auth_headers("eyJhbGciOiJIUzI1NiJ9.payload.sig")
+        self.assertEqual(
+            legacy,
+            {
+                "apikey": "eyJhbGciOiJIUzI1NiJ9.payload.sig",
+                "Authorization": "Bearer eyJhbGciOiJIUzI1NiJ9.payload.sig",
+            },
+        )
+
     def test_embedding_cache_roundtrip(self) -> None:
         unit_vec = [0.0] * seeder.EMBEDDING_DIMENSIONS
         unit_vec[0] = 1.0

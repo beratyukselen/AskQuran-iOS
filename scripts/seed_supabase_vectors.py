@@ -93,6 +93,18 @@ def resolve_env(name: str, env_path: Path = Path(".env")) -> str:
     return value.strip()
 
 
+def _resolve_supabase_secret_key(env_path: Path = Path(".env")) -> str:
+    """Accepts either `SUPABASE_SECRET_KEY` (sb_secret_*) or legacy `SUPABASE_SERVICE_ROLE_KEY`."""
+    dotenv = load_dotenv(env_path)
+    for name in ("SUPABASE_SECRET_KEY", "SUPABASE_SERVICE_ROLE_KEY"):
+        value = os.environ.get(name) or dotenv.get(name)
+        if value and not value.startswith("replace_with_"):
+            return value.strip()
+    raise SeederError(
+        "Missing `SUPABASE_SECRET_KEY` (or `SUPABASE_SERVICE_ROLE_KEY`) in `.env` or environment."
+    )
+
+
 def l2_normalize(vector: list[float]) -> list[float]:
     """L2-normalizes a truncated Matryoshka (MRL) embedding vector to unit length."""
     norm = math.sqrt(sum(v * v for v in vector))
@@ -308,6 +320,16 @@ def embed_query_gemini(
     return l2_normalize([float(x) for x in values])
 
 
+def _supabase_auth_headers(service_key: str) -> dict[str, str]:
+    """Builds PostgREST auth headers for both modern `sb_secret_*` and legacy JWT keys."""
+    headers = {"apikey": service_key}
+    # Legacy service_role JWTs (`eyJ...`) require `Authorization: Bearer`, whereas
+    # modern opaque `sb_secret_*` keys are authenticated via `apikey` only.
+    if not service_key.startswith("sb_"):
+        headers["Authorization"] = f"Bearer {service_key}"
+    return headers
+
+
 def supabase_upsert(
     supabase_url: str,
     service_role_key: str,
@@ -317,8 +339,7 @@ def supabase_upsert(
 ) -> None:
     url = f"{supabase_url.rstrip('/')}/rest/v1/{table}?on_conflict={on_conflict}"
     headers = {
-        "apikey": service_role_key,
-        "Authorization": f"Bearer {service_role_key}",
+        **_supabase_auth_headers(service_role_key),
         "Prefer": "resolution=merge-duplicates,return=minimal",
     }
     _http_post_json(url=url, payload=rows, headers=headers)
@@ -331,10 +352,7 @@ def supabase_rpc(
     params: dict[str, Any],
 ) -> Any:
     url = f"{supabase_url.rstrip('/')}/rest/v1/rpc/{function_name}"
-    headers = {
-        "apikey": service_role_key,
-        "Authorization": f"Bearer {service_role_key}",
-    }
+    headers = _supabase_auth_headers(service_role_key)
     return _http_post_json(url=url, payload=params, headers=headers)
 
 
@@ -342,7 +360,7 @@ def cmd_seed(args: argparse.Namespace) -> int:
     env_path = Path(args.env_file)
     gemini_key = resolve_env("GEMINI_API_KEY", env_path)
     supabase_url = resolve_env("SUPABASE_URL", env_path)
-    service_key = resolve_env("SUPABASE_SERVICE_ROLE_KEY", env_path)
+    service_key = _resolve_supabase_secret_key(env_path)
 
     verses = load_canonical_verses_from_sqlite(Path(args.sqlite))
     print(f"Loaded {len(verses)} canonical verses from {args.sqlite}.")
@@ -412,7 +430,7 @@ def cmd_test_search(args: argparse.Namespace) -> int:
     env_path = Path(args.env_file)
     gemini_key = resolve_env("GEMINI_API_KEY", env_path)
     supabase_url = resolve_env("SUPABASE_URL", env_path)
-    service_key = resolve_env("SUPABASE_SERVICE_ROLE_KEY", env_path)
+    service_key = _resolve_supabase_secret_key(env_path)
 
     vector = embed_query_gemini(api_key=gemini_key, query_text=args.query)
     hits = supabase_rpc(
