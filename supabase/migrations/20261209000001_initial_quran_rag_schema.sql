@@ -244,7 +244,15 @@ SET hit_count = hit_count + 1,
 WHERE id = cache_id;
 $$;
 
--- Restrict RPC execution strictly to service_role (Edge Functions BFF).
+-- Restrict table & RPC privileges strictly to service_role (Edge Functions BFF).
+GRANT USAGE ON SCHEMA public, extensions TO service_role;
+GRANT ALL ON TABLE
+    public.quran_verses,
+    public.verse_embeddings,
+    public.semantic_cache,
+    public.response_reports
+TO service_role;
+
 REVOKE ALL ON FUNCTION public.hybrid_search_verses(TEXT, extensions.vector, TEXT, INTEGER, DOUBLE PRECISION, DOUBLE PRECISION, INTEGER) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.hybrid_search_verses(TEXT, extensions.vector, TEXT, INTEGER, DOUBLE PRECISION, DOUBLE PRECISION, INTEGER) TO service_role;
 
