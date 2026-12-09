@@ -7,18 +7,22 @@ import QuranCore
 final class AppDependencyContainer {
     let environment: AppEnvironment
     let httpClient: any HTTPClientProtocol
+    let apiClient: any AskQuranAPIClientProtocol
     let quranRepository: any QuranRepositoryProtocol
     let language: SupportedLanguage
 
     init(
         environment: AppEnvironment = .live(),
         httpClient: (any HTTPClientProtocol)? = nil,
+        apiClient: (any AskQuranAPIClientProtocol)? = nil,
         quranRepository: (any QuranRepositoryProtocol)? = nil,
         language: SupportedLanguage = .resolved(),
         bundle: Bundle = .main
     ) {
         self.environment = environment
-        self.httpClient = httpClient ?? URLSessionHTTPClient(baseURL: environment.apiBaseURL)
+        let resolvedHTTPClient = httpClient ?? URLSessionHTTPClient(baseURL: environment.apiBaseURL)
+        self.httpClient = resolvedHTTPClient
+        self.apiClient = apiClient ?? AskQuranAPIClient(httpClient: resolvedHTTPClient)
         self.quranRepository = quranRepository ?? Self.makeBundledQuranRepository(bundle: bundle)
         self.language = language
     }

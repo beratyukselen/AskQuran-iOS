@@ -9,6 +9,12 @@ private struct StubHTTPClient: HTTPClientProtocol {
     func data(for endpoint: any Endpoint) async throws(NetworkError) -> Data {
         Data()
     }
+
+    func streamEvents(for endpoint: any Endpoint) -> AsyncThrowingStream<SSEEvent, any Error> {
+        AsyncThrowingStream { continuation in
+            continuation.finish()
+        }
+    }
 }
 
 @Suite("AppDependencyContainer")

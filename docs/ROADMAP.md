@@ -19,7 +19,7 @@ Each milestone is broken down into focused, reviewable Pull Requests. No work is
 ## Phase 2 — Backend RAG Pipeline (Supabase + Gemini)
 
 - [x] **PR #7 (`feat/supabase-pgvector-schema`):** Add Supabase PostgreSQL migration for `verses`, `verse_embeddings` (`pgvector`), `semantic_cache`, and `hybrid_search_verses` RPC function + embedding seeding script.
-- [ ] **PR #8 (`feat/edge-function-ask`):** Implement `/ask` Supabase Edge Function (rate limiting, crisis guardrail, hybrid search, strict Quran-only Gemini streaming prompt, citation whitelist validator, SSE streaming) + `/report` endpoint.
+- [x] **PR #8 (`feat/edge-function-ask`):** Implement `/ask` Supabase Edge Function (rate limiting, crisis guardrail, hybrid search, strict Quran-only Gemini streaming prompt, citation whitelist validator, SSE streaming) + `/report` endpoint.
 
 ## Phase 3 — Core iOS Networking & Chat Experience
 
