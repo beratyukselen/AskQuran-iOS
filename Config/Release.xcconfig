@@ -1,4 +1,4 @@
 #include "Base.xcconfig"
 
-// Production BFF endpoint (non-secret).
-API_BASE_URL = https:/$()/api.askquran.example/functions/v1
+// Production Supabase Edge Functions BFF endpoint (non-secret public URL; zero API keys in client).
+API_BASE_URL = https:/$()/dxmayexzzvfbvxpqcnig.supabase.co/functions/v1

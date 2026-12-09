@@ -1,5 +1,5 @@
 #include "Base.xcconfig"
 
-// Local / staging BFF endpoint (non-secret). Replace with your Supabase Functions URL in Phase 2.
-API_BASE_URL = https:/$()/staging.askquran.example/functions/v1
+// Live Supabase Edge Functions BFF endpoint (non-secret public URL; zero API keys in client).
+API_BASE_URL = https:/$()/dxmayexzzvfbvxpqcnig.supabase.co/functions/v1
 SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG $(inherited)

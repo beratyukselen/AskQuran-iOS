@@ -38,6 +38,16 @@ jobs:
           python3 -m unittest discover -s scripts/tests -v
           python3 scripts/build_quran_corpus.py verify --database AskQuranApp/Resources/quran.sqlite
 
+      - name: Setup Deno for Supabase Edge Function tests
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Typecheck and test Supabase Edge Functions
+        run: |
+          deno check supabase/functions/ask/index.ts supabase/functions/report/index.ts
+          deno test supabase/functions
+
       - name: Run swift-format lint
         run: |
           xcrun swift-format lint \

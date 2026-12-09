@@ -23,7 +23,7 @@ flowchart LR
 
     subgraph AI["Google AI"]
         EMB["Gemini Embedding API"]
-        LLM["Gemini 2.5 Flash (Grounded Prompt)"]
+        LLM["Gemini Flash (Configurable Model, Grounded Prompt)"]
     end
 
     UI --> VM
@@ -45,7 +45,7 @@ flowchart LR
 2. iOS client sends `{ question, language, conversationHistory }` to the Supabase Edge Function (`/ask`) over HTTPS.
 3. Edge Function enforces rate limits and safety checks, then checks the **Semantic Cache** for high-frequency identical queries.
 4. Edge Function generates an embedding via Gemini Embedding API and runs a **Hybrid Search** (pgvector cosine similarity + PostgreSQL full-text search) across all 6,236 verses to retrieve the top-K relevant passages (plus surrounding context windows).
-5. Edge Function calls **Gemini 2.5 Flash** with a strict system prompt:
+5. Edge Function calls **Gemini** (configurable via server-side `GEMINI_MODEL`, defaulting to `gemini-3.5-flash-lite`) with a strict system prompt:
    - Use **only** the retrieved verses as evidence.
    - Never cite hadith, external narrations, or sectarian rulings.
    - Cite verses strictly using machine-readable tokens (e.g., `[[2:188]]`, `[[17:32]]`) rather than reproducing long verse texts from memory.

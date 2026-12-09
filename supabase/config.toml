@@ -10,3 +10,11 @@ max_rows = 1000
 [db]
 port = 54322
 major_version = 15
+
+# Anonymous-first iOS BFF endpoints (ADR-002).
+# Client requests carry no user JWT; abuse protection and RLS are enforced inside the functions.
+[functions.ask]
+verify_jwt = false
+
+[functions.report]
+verify_jwt = false
