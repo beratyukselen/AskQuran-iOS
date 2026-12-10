@@ -28,7 +28,29 @@ final class AppDependencyContainer {
     }
 
     func makeChatHomeViewModel() -> ChatHomeViewModel {
-        ChatHomeViewModel(language: language)
+        ChatHomeViewModel(
+            language: language,
+            apiClient: apiClient,
+            quranRepository: quranRepository,
+            hydrateCitationsUseCase: makeHydrateCitationsUseCase()
+        )
+    }
+
+    func makeVerseContextViewModel(
+        for reference: VerseReference,
+        showArabicText: Bool = true
+    ) -> VerseContextViewModel {
+        VerseContextViewModel(
+            reference: reference,
+            language: language,
+            showArabicText: showArabicText,
+            fetchVerseContextUseCase: makeFetchVerseContextUseCase(),
+            quranRepository: quranRepository
+        )
+    }
+
+    func makeReportResponseViewModel(for target: ReportTarget) -> ReportResponseViewModel {
+        ReportResponseViewModel(target: target, apiClient: apiClient)
     }
 
     func makeFetchVerseContextUseCase() -> FetchVerseContextUseCase {

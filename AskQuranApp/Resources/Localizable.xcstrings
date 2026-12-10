@@ -19,6 +19,150 @@
         }
       }
     },
+    "chat.action.copied" : {
+      "comment" : "Confirmation label shown briefly after copying an answer.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copied"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopyalandı"
+          }
+        }
+      }
+    },
+    "chat.action.copy" : {
+      "comment" : "Action button to copy an assistant response.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copy"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kopyala"
+          }
+        }
+      }
+    },
+    "chat.action.new_chat" : {
+      "comment" : "Accessibility label for starting a new conversation.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New Conversation"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yeni Sohbet"
+          }
+        }
+      }
+    },
+    "chat.action.report" : {
+      "comment" : "Action button to report an inaccurate or inappropriate assistant response.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Report"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bildir"
+          }
+        }
+      }
+    },
+    "chat.action.retry" : {
+      "comment" : "Retry action button shown on recoverable error cards.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Try Again"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tekrar Dene"
+          }
+        }
+      }
+    },
+    "chat.composer.placeholder" : {
+      "comment" : "Placeholder inside the bottom chat text field.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ask a question about the Quran..."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kur'an hakkında bir soru sor..."
+          }
+        }
+      }
+    },
+    "chat.composer.send" : {
+      "comment" : "Accessibility label for the send message button.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send question"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soruyu gönder"
+          }
+        }
+      }
+    },
+    "chat.composer.stop" : {
+      "comment" : "Accessibility label for stopping an active streaming response.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop response"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yanıtı durdur"
+          }
+        }
+      }
+    },
     "chat.disclaimer" : {
       "comment" : "Neutral methodology disclaimer shown on the chat home screen.",
       "extractionState" : "manual",
@@ -73,6 +217,186 @@
         }
       }
     },
+    "chat.error.generic.message" : {
+      "comment" : "Fallback error explanation when a request fails.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Something went wrong while fetching your answer. Please try again."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yanıt alınırken beklenmedik bir sorun oluştu. Lütfen tekrar deneyin."
+          }
+        }
+      }
+    },
+    "chat.error.generic.title" : {
+      "comment" : "Title for a generic recoverable chat error.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unable to Load Answer"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yanıt Alınamadı"
+          }
+        }
+      }
+    },
+    "chat.error.offline.message" : {
+      "comment" : "Explanation shown when the device has no internet connection.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check your internet connection and try again."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İnternet bağlantınızı kontrol edip tekrar deneyin."
+          }
+        }
+      }
+    },
+    "chat.error.offline.title" : {
+      "comment" : "Title shown when the device is offline.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Internet Connection"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İnternet Bağlantısı Yok"
+          }
+        }
+      }
+    },
+    "chat.error.rate_limit.message" : {
+      "comment" : "Rate-limit explanation without explicit retry seconds.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You have sent several questions quickly. Please wait a moment before trying again."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kısa sürede çok fazla soru gönderdiniz. Lütfen birkaç saniye bekleyip tekrar deneyin."
+          }
+        }
+      }
+    },
+    "chat.error.rate_limit.message_seconds" : {
+      "comment" : "Rate-limit explanation with retry-after seconds.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Please wait %lld seconds before sending another question."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yeni bir soru göndermeden önce lütfen %lld saniye bekleyin."
+          }
+        }
+      }
+    },
+    "chat.error.rate_limit.title" : {
+      "comment" : "Title shown when HTTP 429 rate limiting is triggered.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Too Many Requests"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Çok Fazla İstek"
+          }
+        }
+      }
+    },
+    "chat.status.stopped" : {
+      "comment" : "Subtle caption shown when the user manually stopped streaming.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Response stopped."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yanıt durduruldu."
+          }
+        }
+      }
+    },
+    "chat.streaming.searching" : {
+      "comment" : "Status text shown while retrieving relevant Quran verses.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Searching Quran verses..."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İlgili ayetler aranıyor..."
+          }
+        }
+      }
+    },
+    "chat.streaming.writing" : {
+      "comment" : "Status text shown while answer tokens are streaming in.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preparing answer..."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yanıt yazılıyor..."
+          }
+        }
+      }
+    },
     "chat.suggestion.gratitude" : {
       "comment" : "Cold-start suggested prompt about gratitude.",
       "extractionState" : "manual",
@@ -123,6 +447,420 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Zorluk anında sabır hakkında hangi ayetler vardır?"
+          }
+        }
+      }
+    },
+    "chat.verses.verified_header" : {
+      "comment" : "Section header above verified Quran verse cards hydrated from local SQLite.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verified Referenced Verses"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Doğrulanmış İlgili Ayetler"
+          }
+        }
+      }
+    },
+    "common.cancel" : {
+      "comment" : "Standard cancel button label.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vazgeç"
+          }
+        }
+      }
+    },
+    "common.dismiss" : {
+      "comment" : "Accessibility label to dismiss an inline banner.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dismiss"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kapat"
+          }
+        }
+      }
+    },
+    "common.done" : {
+      "comment" : "Standard done button label for modal sheets.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bitti"
+          }
+        }
+      }
+    },
+    "report.action.submit" : {
+      "comment" : "Submit button in the report response sheet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gönder"
+          }
+        }
+      }
+    },
+    "report.confirmation.banner" : {
+      "comment" : "Confirmation toast shown after a response report is submitted.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Thank you. Your feedback has been recorded for review."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teşekkürler. Geri bildiriminiz incelenmek üzere kaydedildi."
+          }
+        }
+      }
+    },
+    "report.details.placeholder" : {
+      "comment" : "Optional details text field placeholder inside ReportResponseSheet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add any details (optional)..."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İsterseniz kısa bir açıklama ekleyin..."
+          }
+        }
+      }
+    },
+    "report.error.message" : {
+      "comment" : "Error shown inside ReportResponseSheet when submission fails.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not send your report right now. Please try again."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bildiriminiz şu an gönderilemedi. Lütfen tekrar deneyin."
+          }
+        }
+      }
+    },
+    "report.reason.inaccurate_citation" : {
+      "comment" : "Report reason: inaccurate or mismatched verse citation.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inaccurate or unrelated verse citation"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hatalı veya ilgisiz ayet atfı"
+          }
+        }
+      }
+    },
+    "report.reason.inappropriate_tone" : {
+      "comment" : "Report reason: judgmental or fatwa-like tone.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non-neutral or ruling-like tone"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tarafsız olmayan veya fetva üslubu"
+          }
+        }
+      }
+    },
+    "report.reason.non_quranic_source" : {
+      "comment" : "Report reason: includes hadith or external narration.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contains non-Quranic narration or external source"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kur'an dışı rivayet veya kaynak içeriyor"
+          }
+        }
+      }
+    },
+    "report.reason.other" : {
+      "comment" : "Report reason: other issue.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Other"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diğer"
+          }
+        }
+      }
+    },
+    "report.reason.technical_error" : {
+      "comment" : "Report reason: technical or formatting error.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Technical or formatting issue"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teknik veya biçimlendirme hatası"
+          }
+        }
+      }
+    },
+    "report.section.details" : {
+      "comment" : "Form section header for optional report details.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Additional Notes"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ek Açıklama"
+          }
+        }
+      }
+    },
+    "report.section.reason" : {
+      "comment" : "Form section header for selecting a report reason.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What went wrong?"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sorun nedir?"
+          }
+        }
+      }
+    },
+    "report.title" : {
+      "comment" : "Navigation title for ReportResponseSheet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Report Response"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yanıtı Bildir"
+          }
+        }
+      }
+    },
+    "verse.action.bookmark" : {
+      "comment" : "Accessibility label for bookmarking a verse card.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bookmark verse"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayeti kaydet"
+          }
+        }
+      }
+    },
+    "verse.action.view_context" : {
+      "comment" : "Button label on a verse card to open the ±3 surrounding verses sheet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View Context (±3)"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bağlamı Gör (±3)"
+          }
+        }
+      }
+    },
+    "verse_context.error.message" : {
+      "comment" : "Error description when local verse context cannot be loaded.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The surrounding verses could not be read from the offline Quran database."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Çevreleyen ayetler yerel Kur'an veritabanından okunamadı."
+          }
+        }
+      }
+    },
+    "verse_context.error.title" : {
+      "comment" : "Error title when verse context fails to load.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Context Unavailable"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bağlam Yüklenemedi"
+          }
+        }
+      }
+    },
+    "verse_context.footnotes.title" : {
+      "comment" : "Header above translator footnotes in VerseContextSheet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Translator Footnotes"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meal Dipnotları"
+          }
+        }
+      }
+    },
+    "verse_context.subtitle" : {
+      "comment" : "Subtitle showing surah number, highlighted ayah, and total ayahs in surah.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Surah %lld · Verse %lld of %lld"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld. Sure · %lld / %lld. Ayet"
+          }
+        }
+      }
+    },
+    "verse_context.title" : {
+      "comment" : "Navigation title for VerseContextSheet.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verse Context"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ayet Bağlamı"
           }
         }
       }
