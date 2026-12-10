@@ -23,7 +23,7 @@ Each milestone is broken down into focused, reviewable Pull Requests. No work is
 
 ## Phase 3 — Core iOS Networking & Chat Experience
 
-- [ ] **PR #9 (`feat/core-networking-sse`):** Implement native `URLSession` `HTTPClient`, SSE `AsyncThrowingStream` parser (handling UTF-8 chunk splits and cancellation), and deterministic unit tests using custom `URLProtocol` mocks.
+- [x] **PR #9 (`feat/core-networking-sse`):** Implement native `URLSession` `HTTPClient`, SSE `AsyncThrowingStream` parser (handling UTF-8 chunk splits and cancellation), and deterministic unit tests using custom `URLProtocol` mocks.
 - [ ] **PR #10 (`feat/chat-experience`):** Implement `ChatView`, `ChatViewModel`, streaming markdown + inline verified `VerseCardView` rendering, `VerseContextSheet` (`±3` verses), cold-start suggestions, and Report Response flow.
 - [ ] **PR #11 (`feat/history-bookmarks-settings`):** Integrate `SwiftData` for local chat history & bookmarked verses, plus `SettingsView` (translation picker, Arabic text toggle, methodology disclaimer).
 
