@@ -13,6 +13,8 @@ public enum NetworkError: Error, Sendable, Equatable {
     case invalidURL
     case invalidResponse
     case httpStatusCode(Int)
+    case rateLimited(retryAfterSeconds: Int?)
+    case serverError(code: String, message: String)
     case decodingFailed
     case cancelled
     case transportError(String)
