@@ -1,7 +1,10 @@
 import {
+  expandSurroundingReferences,
+  extractLooseVerseReferences,
   extractValidCitations,
   StreamingCitationSanitizer,
 } from "../_shared/canon.ts";
+import { StreamingFollowUpSplitter } from "../_shared/followups.ts";
 import {
   DEFAULT_GEMINI_MODEL,
   type GeminiRagClient,
@@ -28,8 +31,11 @@ import {
   SSE_HEADERS,
 } from "../_shared/sse.ts";
 import { HttpSupabaseStore, type SupabaseRagStore } from "../_shared/supabase.ts";
+import type { ConversationMessage, RetrievedVerse } from "../_shared/types.ts";
 
 const DEFAULT_MATCH_COUNT = 14;
+const MAX_TOTAL_CONTEXT_VERSES = 18;
+const MAX_CARRIED_HISTORY_CITATIONS = 6;
 const SEMANTIC_CACHE_THRESHOLD = 0.95;
 const MIN_CACHEABLE_ANSWER_LENGTH = 40;
 
@@ -63,13 +69,97 @@ function scheduleBackground(
 }
 
 /**
- * Handles `POST /functions/v1/ask` with:
+ * Collects verse references that should be carried directly into context:
+ * 1. Explicit verse references mentioned in the user's question (expanded `-1/+2` ayahs for continuation questions).
+ * 2. Recent `[[surah:ayah]]` references from the latest assistant turns so follow-ups can discuss them directly.
+ */
+export function collectContextVerseReferences(
+  question: string,
+  history: readonly ConversationMessage[],
+): string[] {
+  const explicitInQuestion = extractLooseVerseReferences(question);
+  const expandedExplicit = expandSurroundingReferences(explicitInQuestion, 1, 2);
+
+  const recentAssistantCitations: string[] = [];
+  const seenRecent = new Set<string>();
+  const recentAssistants = history
+    .filter((turn) => turn.role === "assistant")
+    .slice(-2)
+    .reverse();
+
+  for (const turn of recentAssistants) {
+    for (const ref of extractValidCitations(turn.content)) {
+      if (!seenRecent.has(ref)) {
+        seenRecent.add(ref);
+        recentAssistantCitations.push(ref);
+        if (recentAssistantCitations.length >= MAX_CARRIED_HISTORY_CITATIONS) {
+          break;
+        }
+      }
+    }
+    if (recentAssistantCitations.length >= MAX_CARRIED_HISTORY_CITATIONS) {
+      break;
+    }
+  }
+
+  const merged: string[] = [];
+  const seen = new Set<string>();
+  for (const ref of [...expandedExplicit, ...recentAssistantCitations]) {
+    if (!seen.has(ref)) {
+      seen.add(ref);
+      merged.push(ref);
+    }
+  }
+  return merged;
+}
+
+/** Merges explicit/carried-over verses with hybrid search results while deduplicating & capping size. */
+export function mergeRetrievedVerses(
+  explicitAndCarryover: readonly RetrievedVerse[],
+  hybridMatches: readonly RetrievedVerse[],
+  explicitReferences: ReadonlySet<string>,
+): RetrievedVerse[] {
+  const result: RetrievedVerse[] = [];
+  const seen = new Set<string>();
+
+  // 1. Verses explicitly requested by the user always get top priority.
+  for (const verse of explicitAndCarryover) {
+    if (explicitReferences.has(verse.reference) && !seen.has(verse.reference)) {
+      seen.add(verse.reference);
+      result.push(verse);
+    }
+  }
+
+  // 2. Fresh hybrid semantic + full-text RRF matches for the (rewritten) search query.
+  for (const verse of hybridMatches) {
+    if (result.length >= MAX_TOTAL_CONTEXT_VERSES) break;
+    if (!seen.has(verse.reference)) {
+      seen.add(verse.reference);
+      result.push(verse);
+    }
+  }
+
+  // 3. Remaining carried-over verses from recent assistant turns for seamless follow-up continuity.
+  for (const verse of explicitAndCarryover) {
+    if (result.length >= MAX_TOTAL_CONTEXT_VERSES) break;
+    if (!seen.has(verse.reference)) {
+      seen.add(verse.reference);
+      result.push(verse);
+    }
+  }
+
+  return result;
+}
+
+/**
+ * Handles `POST /functions/v1/ask` (Conversational RAG v2):
  * 1. Sliding-window rate limiting & strict JSON validation
  * 2. Immediate self-harm/crisis guardrail (zero LLM calls)
- * 3. `gemini-embedding-001` 768-dim L2-normalized query embedding
- * 4. Semantic cache fast-path for standalone high-frequency questions
- * 5. Hybrid semantic + full-text RRF search across 6,236 verified verses
- * 6. Grounded streaming Gemini synthesis passed through `StreamingCitationSanitizer`
+ * 3. Conversational query rewriting when `history` is present
+ * 4. `gemini-embedding-001` 768-dim L2-normalized query embedding
+ * 5. Semantic cache fast-path for standalone high-frequency questions
+ * 6. Parallel hybrid RRF search + explicit/history citation carryover
+ * 7. Grounded conversational Gemini stream -> `StreamingFollowUpSplitter` -> `StreamingCitationSanitizer`
  */
 export async function handleAskRequest(
   request: Request,
@@ -146,8 +236,19 @@ export async function handleAskRequest(
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
       try {
+        // Reformulate context-dependent follow-up queries using recent conversation history.
+        const searchQuery =
+          askRequest.history.length > 0
+            ? await deps.gemini.rewriteSearchQuery(
+              askRequest.question,
+              askRequest.history,
+              askRequest.language,
+              request.signal,
+            )
+            : askRequest.question;
+
         const queryEmbedding = await deps.gemini.embedQuery(
-          askRequest.question,
+          searchQuery,
           request.signal,
         );
 
@@ -167,6 +268,10 @@ export async function handleAskRequest(
 
           if (cacheHit) {
             const validCachedCitations = extractValidCitations(cacheHit.answer_markdown);
+            const cachedFollowUps = (cacheHit.follow_up_suggestions ?? []).filter(
+              (item) => typeof item === "string" && item.trim().length > 0,
+            );
+
             controller.enqueue(
               encodeSseEvent("meta", {
                 cached: true,
@@ -183,6 +288,11 @@ export async function handleAskRequest(
             controller.enqueue(
               encodeSseEvent("citations", { references: validCachedCitations }),
             );
+            if (cachedFollowUps.length > 0) {
+              controller.enqueue(
+                encodeSseEvent("followups", { suggestions: cachedFollowUps }),
+              );
+            }
             controller.enqueue(encodeSseEvent("done", { finishReason: "CACHE_HIT" }));
             controller.close();
 
@@ -194,11 +304,36 @@ export async function handleAskRequest(
           }
         }
 
-        const retrievedVerses = await deps.store.hybridSearchVerses(
+        const explicitInQuestion = expandSurroundingReferences(
+          extractLooseVerseReferences(askRequest.question),
+          1,
+          2,
+        );
+        const carryoverReferences = collectContextVerseReferences(
           askRequest.question,
-          queryEmbedding,
-          askRequest.language,
-          DEFAULT_MATCH_COUNT,
+          askRequest.history,
+        );
+
+        // Run hybrid search and carried-over/explicit verse lookup in parallel for minimal latency.
+        const [hybridMatches, carriedOverVerses] = await Promise.all([
+          deps.store.hybridSearchVerses(
+            searchQuery,
+            queryEmbedding,
+            askRequest.language,
+            DEFAULT_MATCH_COUNT,
+          ),
+          carryoverReferences.length > 0
+            ? deps.store.fetchVersesByReferences(carryoverReferences).catch((error) => {
+              console.error("[ask] carryover verse lookup failed:", error);
+              return [] as RetrievedVerse[];
+            })
+            : Promise.resolve([] as RetrievedVerse[]),
+        ]);
+
+        const retrievedVerses = mergeRetrievedVerses(
+          carriedOverVerses,
+          hybridMatches,
+          new Set(explicitInQuestion),
         );
 
         const allowedReferences = new Set(retrievedVerses.map((v) => v.reference));
@@ -218,7 +353,8 @@ export async function handleAskRequest(
           }),
         );
 
-        const sanitizer = new StreamingCitationSanitizer(allowedReferences);
+        const followUpSplitter = new StreamingFollowUpSplitter();
+        const citationSanitizer = new StreamingCitationSanitizer(allowedReferences);
         let fullSanitizedAnswer = "";
         let finishReason = "STOP";
 
@@ -230,10 +366,13 @@ export async function handleAskRequest(
           signal: request.signal,
         })) {
           if (chunk.text) {
-            const safeDelta = sanitizer.push(chunk.text);
-            if (safeDelta.length > 0) {
-              fullSanitizedAnswer += safeDelta;
-              controller.enqueue(encodeSseEvent("delta", { text: safeDelta }));
+            const proseChunk = followUpSplitter.push(chunk.text);
+            if (proseChunk.length > 0) {
+              const safeDelta = citationSanitizer.push(proseChunk);
+              if (safeDelta.length > 0) {
+                fullSanitizedAnswer += safeDelta;
+                controller.enqueue(encodeSseEvent("delta", { text: safeDelta }));
+              }
             }
           }
           if (chunk.finishReason) {
@@ -241,16 +380,32 @@ export async function handleAskRequest(
           }
         }
 
-        const trailingDelta = sanitizer.flush();
-        if (trailingDelta.length > 0) {
-          fullSanitizedAnswer += trailingDelta;
-          controller.enqueue(encodeSseEvent("delta", { text: trailingDelta }));
+        const trailingProse = followUpSplitter.flush();
+        if (trailingProse.length > 0) {
+          const safeChunk = citationSanitizer.push(trailingProse);
+          if (safeChunk.length > 0) {
+            fullSanitizedAnswer += safeChunk;
+            controller.enqueue(encodeSseEvent("delta", { text: safeChunk }));
+          }
         }
 
-        const verifiedCitations = sanitizer.citations;
+        const trailingSanitized = citationSanitizer.flush();
+        if (trailingSanitized.length > 0) {
+          fullSanitizedAnswer += trailingSanitized;
+          controller.enqueue(encodeSseEvent("delta", { text: trailingSanitized }));
+        }
+
+        const verifiedCitations = citationSanitizer.citations;
+        const followUpSuggestions = followUpSplitter.suggestions;
+
         controller.enqueue(
           encodeSseEvent("citations", { references: verifiedCitations }),
         );
+        if (followUpSuggestions.length > 0) {
+          controller.enqueue(
+            encodeSseEvent("followups", { suggestions: followUpSuggestions }),
+          );
+        }
         controller.enqueue(encodeSseEvent("done", { finishReason }));
         controller.close();
 
@@ -268,6 +423,7 @@ export async function handleAskRequest(
               queryEmbedding,
               answerMarkdown: fullSanitizedAnswer.trim(),
               citedReferences: verifiedCitations,
+              followUpSuggestions,
               modelName: deps.gemini.model,
               promptVersion: PROMPT_VERSION,
             }),

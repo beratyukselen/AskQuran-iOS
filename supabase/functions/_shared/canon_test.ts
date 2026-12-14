@@ -1,4 +1,6 @@
 import {
+  expandSurroundingReferences,
+  extractLooseVerseReferences,
   extractValidCitations,
   isValidVerseReference,
   parseVerseReference,
@@ -67,4 +69,13 @@ Deno.test("StreamingCitationSanitizer handles split chunks, preserves markdown, 
     "Kur'an metnine göre [not a citation] zina açıkça yasaklanmıştır [[17:32]]. Ayrıca uydurma  ve bağlam dışı  atıfları elenmelidir [[25:68]] ve tekrar [[17:32]].",
   );
   assertEquals(sanitizer.citations, ["17:32", "25:68"]);
+});
+
+Deno.test("extractLooseVerseReferences and expandSurroundingReferences clamp to surah boundaries", () => {
+  const refs = extractLooseVerseReferences("25:68 ayetini ve 1:1 ile geçersiz 1:99 ve 12:00 saatini incele.");
+  assertEquals(refs, ["25:68", "1:1"]);
+
+  assertEquals(expandSurroundingReferences(["25:68"], 1, 2), ["25:67", "25:68", "25:69", "25:70"]);
+  assertEquals(expandSurroundingReferences(["1:1"], 1, 1), ["1:1", "1:2"]);
+  assertEquals(expandSurroundingReferences(["114:6"], 1, 2), ["114:5", "114:6"]);
 });

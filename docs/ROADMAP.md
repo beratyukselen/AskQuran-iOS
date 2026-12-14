@@ -25,8 +25,9 @@ Each milestone is broken down into focused, reviewable Pull Requests. No work is
 
 - [x] **PR #9 (`feat/core-networking-sse`):** Implement native `URLSession` `HTTPClient`, SSE `AsyncThrowingStream` parser (handling UTF-8 chunk splits and cancellation), and deterministic unit tests using custom `URLProtocol` mocks.
 - [x] **PR #10 (`feat/chat-experience`):** Implement `ChatView`, `ChatViewModel`, streaming markdown + inline verified `VerseCardView` rendering, `VerseContextSheet` (`±3` verses), cold-start suggestions, and Report Response flow.
-- [ ] **PR #11 (`feat/history-bookmarks-settings`):** Integrate `SwiftData` for local chat history & bookmarked verses, curate single-translation corpus (Erhan Aktaş TR / Mustafa Khattab EN), plus `SettingsView` (language selector, Arabic text toggle, attribution & methodology disclaimer).
+- [x] **PR #11 (`feat/history-bookmarks-settings`):** Integrate `SwiftData` for local chat history & bookmarked verses, curate single-translation corpus (Erhan Aktaş TR / Mustafa Khattab EN), plus `SettingsView` (language selector, Arabic text toggle, attribution & methodology disclaimer).
+- [ ] **PR #12 (`feat/conversational-rag-v2`):** Upgrade `/ask` to Conversational RAG v2 (contextual follow-up query rewriting, previous citation & explicit verse-range carryover, warm zero-fatwa conversational tone `v2`, and clickable follow-up suggestion chips end-to-end).
 
 ## Phase 4 — Polish, Accessibility & App Store Readiness
 
-- [ ] **PR #12 (`chore/polish-localization-tests`):** Complete EN/TR localization audit, VoiceOver & Dynamic Type audit, UI tests for critical flows, App Store metadata/screenshots, and TestFlight release checklist.
+- [ ] **PR #13 (`chore/polish-localization-tests`):** Complete EN/TR localization audit, VoiceOver & Dynamic Type audit, optional voluntary StoreKit 2 Tip Jar, UI tests for critical flows, App Store metadata/screenshots, and TestFlight release checklist.

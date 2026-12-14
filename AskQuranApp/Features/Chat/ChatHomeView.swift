@@ -185,11 +185,16 @@ struct ChatHomeView: View {
                             language: viewModel.language,
                             showArabicText: viewModel.showArabicText,
                             bookmarkedIdentifiers: viewModel.bookmarkedIdentifiers,
+                            isLatestMessage: message.id == viewModel.messages.last?.id,
+                            isConversationStreaming: viewModel.isStreaming,
                             onOpenVerseContext: { reference in
                                 viewModel.openVerseContext(for: reference)
                             },
                             onToggleBookmark: { reference in
                                 viewModel.toggleBookmark(for: reference)
+                            },
+                            onSelectFollowUp: { suggestion in
+                                viewModel.sendQuestion(suggestion)
                             },
                             onRetry: {
                                 viewModel.retryMessage(id: message.id)

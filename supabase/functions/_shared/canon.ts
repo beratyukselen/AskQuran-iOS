@@ -101,6 +101,63 @@ export function extractValidCitations(
   return results;
 }
 
+const LOOSE_REFERENCE_PATTERN = /\b(\d{1,3}):(\d{1,3})\b/g;
+
+/**
+ * Extracts canonically valid `surah:ayah` references from free-form text (with or
+ * without `[[...]]` brackets), e.g., `"25:68 ayetini biraz açar mısın?"`.
+ */
+export function extractLooseVerseReferences(text: string): string[] {
+  const results: string[] = [];
+  const seen = new Set<string>();
+  for (const match of text.matchAll(LOOSE_REFERENCE_PATTERN)) {
+    const surah = Number.parseInt(match[1], 10);
+    const ayah = Number.parseInt(match[2], 10);
+    if (isValidVerseReference(surah, ayah)) {
+      const normalized = `${surah}:${ayah}`;
+      if (!seen.has(normalized)) {
+        seen.add(normalized);
+        results.push(normalized);
+      }
+    }
+  }
+  return results;
+}
+
+/**
+ * Expands explicitly requested verse references with nearby surrounding ayahs
+ * (`-before` to `+after`, clamped to canonical surah bounds) so follow-ups like
+ * "what comes after 25:68?" naturally include 25:69 and 25:70.
+ */
+export function expandSurroundingReferences(
+  references: readonly string[],
+  before = 1,
+  after = 2,
+): string[] {
+  const expanded: string[] = [];
+  const seen = new Set<string>();
+
+  for (const raw of references) {
+    const parsed = parseVerseReference(raw);
+    if (!parsed) continue;
+    const [surah, ayah] = parsed.split(":").map(Number);
+    const maxAyah = verseCountForSurah(surah);
+    if (maxAyah === null) continue;
+
+    const start = Math.max(1, ayah - before);
+    const end = Math.min(maxAyah, ayah + after);
+    for (let current = start; current <= end; current++) {
+      const id = `${surah}:${current}`;
+      if (!seen.has(id)) {
+        seen.add(id);
+        expanded.push(id);
+      }
+    }
+  }
+
+  return expanded;
+}
+
 /**
  * Stateful streaming sanitizer that validates `[[surah:ayah]]` tokens across arbitrary
  * chunk boundaries before text is written to the SSE wire.

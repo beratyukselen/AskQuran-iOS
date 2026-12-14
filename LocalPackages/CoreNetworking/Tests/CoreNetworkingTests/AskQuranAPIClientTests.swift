@@ -17,6 +17,7 @@ struct AskQuranAPIClientTests {
             "event: delta\ndata: {\"text\":\"Kur'an metnine göre zina yasaklanmıştır \"}\n\n",
             "event: delta\ndata: {\"text\":\"[[17:32]].\"}\n\n",
             "event: citations\ndata: {\"references\":[\"17:32\",\"24:2\"]}\n\n",
+            "event: followups\ndata: {\"suggestions\":[\"Zina sonrası tövbe nasıl geçer?\",\"İffetle ilgili ayetler nelerdir?\"]}\n\n",
             "event: done\ndata: {\"finishReason\":\"STOP\"}\n\n",
         ].joined()
 
@@ -47,7 +48,7 @@ struct AskQuranAPIClientTests {
             events.append(event)
         }
 
-        #expect(events.count == 5)
+        #expect(events.count == 6)
         #expect(
             events[0]
                 == .meta(
@@ -63,7 +64,9 @@ struct AskQuranAPIClientTests {
         #expect(events[1] == .delta("Kur'an metnine göre zina yasaklanmıştır "))
         #expect(events[2] == .delta("[[17:32]]."))
         #expect(events[3] == .citations(["17:32", "24:2"]))
-        #expect(events[4] == .done(finishReason: "STOP"))
+        #expect(
+            events[4] == .followUps(["Zina sonrası tövbe nasıl geçer?", "İffetle ilgili ayetler nelerdir?"]))
+        #expect(events[5] == .done(finishReason: "STOP"))
 
         let captured = try #require(capturedBox.get())
         #expect(captured.method == "POST")
