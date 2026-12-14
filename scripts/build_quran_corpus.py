@@ -853,7 +853,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
         help="Comma-separated Açık Kuran author IDs (e.g., 105,11,34).",
     )
     build_parser.add_argument("--default-tr", type=int, default=105)
-    build_parser.add_argument("--default-en", type=int, default=34)
+    build_parser.add_argument("--default-en", type=int, default=112)
     build_parser.add_argument(
         "--output",
         default=str(DEFAULT_OUTPUT_PATH),

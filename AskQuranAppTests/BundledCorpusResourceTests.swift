@@ -29,7 +29,7 @@ struct BundledCorpusResourceTests {
         #expect(metadata.license == "CC BY-NC-SA 4.0")
 
         let translators = try await repository.fetchTranslators(for: nil)
-        #expect(translators.count == 5)
+        #expect(translators.count == 2)
         let defaultTR = try await repository.defaultTranslator(for: .turkish)
         let defaultEN = try await repository.defaultTranslator(for: .english)
         #expect(defaultTR.id == 105)

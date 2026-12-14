@@ -63,12 +63,28 @@ private func makeBundledRepository() throws -> SQLiteQuranRepository {
     return try SQLiteQuranRepository(databaseURL: url)
 }
 
+@MainActor
+private func makeTestPreferences(language: SupportedLanguage = .turkish) -> AppPreferences {
+    let suiteName = "askquran.tests.\(UUID().uuidString)"
+    let defaults = UserDefaults(suiteName: suiteName) ?? .standard
+    return AppPreferences(userDefaults: defaults, fallbackLanguage: language)
+}
+
+@MainActor
+private func makeInMemoryStore() throws -> SwiftDataUserDataStore {
+    let container = try SwiftDataUserDataStore.makeModelContainer(inMemory: true)
+    return SwiftDataUserDataStore(modelContainer: container)
+}
+
 @Suite("ChatHomeViewModel")
 @MainActor
 struct ChatHomeViewModelTests {
-    @Test("Streams SSE answer and hydrates verified verses strictly from local SQLite")
-    func streamsAnswerAndHydratesVerifiedVerses() async throws {
+    @Test("Streams SSE answer, hydrates verified verses from SQLite, and auto-saves to SwiftData")
+    func streamsAnswerHydratesVersesAndPersistsConversation() async throws {
         let repository = try makeBundledRepository()
+        let store = try makeInMemoryStore()
+        let preferences = makeTestPreferences(language: .turkish)
+
         let apiClient = MockAskQuranAPIClient(askHandler: { _ in
             AsyncThrowingStream { continuation in
                 continuation.yield(
@@ -90,10 +106,11 @@ struct ChatHomeViewModelTests {
         })
 
         let viewModel = ChatHomeViewModel(
-            language: .turkish,
+            preferences: preferences,
             apiClient: apiClient,
             quranRepository: repository,
-            hydrateCitationsUseCase: HydrateCitationsUseCase(repository: repository)
+            hydrateCitationsUseCase: HydrateCitationsUseCase(repository: repository),
+            userDataStore: store
         )
 
         let task = try #require(viewModel.sendQuestion("Zina gerçekten günah mı?"))
@@ -109,13 +126,36 @@ struct ChatHomeViewModelTests {
         #expect(assistant.status == .completed)
         #expect(assistant.citedReferences.map(\.identifier) == ["17:32", "2:153"])
         #expect(assistant.hydratedVerses.map(\.reference.identifier) == ["17:32", "2:153"])
+        #expect(assistant.hydratedVerses[0].translatorID == 105)
         #expect(!assistant.hydratedVerses[0].arabicText.isEmpty)
         #expect(!assistant.hydratedVerses[0].translationText.isEmpty)
+
+        // Verify conversation was persisted automatically and reloads with fresh SQLite hydration.
+        let savedConversations = try store.fetchConversations()
+        #expect(savedConversations.count == 1)
+        #expect(savedConversations[0].title == "Zina gerçekten günah mı?")
+
+        let reloadedVM = ChatHomeViewModel(
+            preferences: preferences,
+            apiClient: apiClient,
+            quranRepository: repository,
+            hydrateCitationsUseCase: HydrateCitationsUseCase(repository: repository),
+            userDataStore: store
+        )
+        await reloadedVM.loadConversation(id: savedConversations[0].id)
+        #expect(reloadedVM.messages.count == 2)
+        #expect(reloadedVM.messages[1].hydratedVerses.map(\.reference.identifier) == ["17:32", "2:153"])
+
+        // Switching language in preferences re-hydrates verse cards to Mustafa Khattab (EN, 112).
+        preferences.languageOverride = .english
+        await reloadedVM.handlePreferencesChanged()
+        #expect(reloadedVM.messages[1].hydratedVerses[0].translatorID == 112)
     }
 
     @Test("Handles crisis guardrail response with zero verse cards and flags isCrisisGuardrail")
     func handlesCrisisGuardrailCleanly() async throws {
         let repository = try makeBundledRepository()
+        let store = try makeInMemoryStore()
         let apiClient = MockAskQuranAPIClient(askHandler: { _ in
             AsyncThrowingStream { continuation in
                 continuation.yield(
@@ -137,10 +177,11 @@ struct ChatHomeViewModelTests {
         })
 
         let viewModel = ChatHomeViewModel(
-            language: .turkish,
+            preferences: makeTestPreferences(language: .turkish),
             apiClient: apiClient,
             quranRepository: repository,
-            hydrateCitationsUseCase: HydrateCitationsUseCase(repository: repository)
+            hydrateCitationsUseCase: HydrateCitationsUseCase(repository: repository),
+            userDataStore: store
         )
 
         let task = try #require(viewModel.sendQuestion("Yaşamak istemiyorum"))
@@ -155,6 +196,7 @@ struct ChatHomeViewModelTests {
     @Test("Maps rate-limit failure cleanly and retries preceding question on demand")
     func handlesRateLimitAndRetriesCleanly() async throws {
         let repository = try makeBundledRepository()
+        let store = try makeInMemoryStore()
         let apiClient = MockAskQuranAPIClient(askHandler: { _ in
             AsyncThrowingStream { continuation in
                 continuation.finish(throwing: NetworkError.rateLimited(retryAfterSeconds: 15))
@@ -162,10 +204,11 @@ struct ChatHomeViewModelTests {
         })
 
         let viewModel = ChatHomeViewModel(
-            language: .turkish,
+            preferences: makeTestPreferences(language: .turkish),
             apiClient: apiClient,
             quranRepository: repository,
-            hydrateCitationsUseCase: HydrateCitationsUseCase(repository: repository)
+            hydrateCitationsUseCase: HydrateCitationsUseCase(repository: repository),
+            userDataStore: store
         )
 
         let failedTask = try #require(viewModel.sendQuestion("Sabır ayetleri?"))
@@ -194,6 +237,7 @@ struct ChatHomeViewModelTests {
     @Test("Stops an active stream while preserving partial prose and sends history on follow-up")
     func stopsStreamingAndPreservesHistoryOnFollowUp() async throws {
         let repository = try makeBundledRepository()
+        let store = try makeInMemoryStore()
         let apiClient = MockAskQuranAPIClient(askHandler: { _ in
             AsyncThrowingStream { continuation in
                 continuation.yield(.delta("Kısmi yanıt [[2:153]]"))
@@ -202,10 +246,11 @@ struct ChatHomeViewModelTests {
         })
 
         let viewModel = ChatHomeViewModel(
-            language: .turkish,
+            preferences: makeTestPreferences(language: .turkish),
             apiClient: apiClient,
             quranRepository: repository,
-            hydrateCitationsUseCase: HydrateCitationsUseCase(repository: repository)
+            hydrateCitationsUseCase: HydrateCitationsUseCase(repository: repository),
+            userDataStore: store
         )
 
         _ = viewModel.sendQuestion("İlk soru")
@@ -236,27 +281,50 @@ struct ChatHomeViewModelTests {
         #expect(
             payloads[1].history[1] == AskConversationTurn(role: .assistant, content: "Kısmi yanıt [[2:153]]"))
 
-        // Opening report sheet pairs the assistant message with its triggering user question.
         let lastAssistant = try #require(viewModel.messages.last)
         viewModel.openReportSheet(for: lastAssistant)
         #expect(viewModel.reportingTarget?.question == "İkinci soru")
         #expect(viewModel.reportingTarget?.answer == "Devam yanıtı.")
+    }
+
+    @Test("Toggles verse bookmarks and updates bookmarkedIdentifiers immediately")
+    func togglesBookmarksLive() throws {
+        let repository = try makeBundledRepository()
+        let store = try makeInMemoryStore()
+        let viewModel = ChatHomeViewModel(
+            preferences: makeTestPreferences(language: .turkish),
+            apiClient: MockAskQuranAPIClient(),
+            quranRepository: repository,
+            hydrateCitationsUseCase: HydrateCitationsUseCase(repository: repository),
+            userDataStore: store
+        )
+
+        let ref = try #require(VerseReference(surah: 2, ayah: 188))
+        #expect(!viewModel.bookmarkedIdentifiers.contains("2:188"))
+
+        viewModel.toggleBookmark(for: ref)
+        #expect(viewModel.bookmarkedIdentifiers.contains("2:188"))
+
+        viewModel.toggleBookmark(for: ref)
+        #expect(!viewModel.bookmarkedIdentifiers.contains("2:188"))
     }
 }
 
 @Suite("VerseContext & Report ViewModels")
 @MainActor
 struct VerseContextAndReportViewModelTests {
-    @Test("VerseContextViewModel loads ±3 surrounding verses from real bundled SQLite")
-    func loadsSurroundingContextFromBundledCorpus() async throws {
+    @Test("VerseContextViewModel loads ±3 surrounding verses and toggles bookmarks")
+    func loadsSurroundingContextAndTogglesBookmark() async throws {
         let repository = try makeBundledRepository()
+        let store = try makeInMemoryStore()
         let reference = try #require(VerseReference(surah: 17, ayah: 32))
 
         let viewModel = VerseContextViewModel(
             reference: reference,
             language: .turkish,
             fetchVerseContextUseCase: FetchVerseContextUseCase(repository: repository),
-            quranRepository: repository
+            quranRepository: repository,
+            userDataStore: store
         )
 
         await viewModel.load()
@@ -268,6 +336,10 @@ struct VerseContextAndReportViewModelTests {
         } else {
             Issue.record("Expected loaded verse context")
         }
+
+        viewModel.toggleBookmark(for: reference)
+        #expect(viewModel.bookmarkedIdentifiers.contains("17:32"))
+        #expect(try store.bookmarkedIdentifiers().contains("17:32"))
     }
 
     @Test("ReportResponseViewModel submits structured report and handles failures cleanly")

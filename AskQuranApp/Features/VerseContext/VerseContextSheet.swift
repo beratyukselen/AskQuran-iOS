@@ -7,9 +7,14 @@ import SwiftUI
 struct VerseContextSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var viewModel: VerseContextViewModel
+    let onBookmarksChanged: () -> Void
 
-    init(viewModel: VerseContextViewModel) {
+    init(
+        viewModel: VerseContextViewModel,
+        onBookmarksChanged: @escaping () -> Void = {}
+    ) {
         _viewModel = State(initialValue: viewModel)
+        self.onBookmarksChanged = onBookmarksChanged
     }
 
     var body: some View {
@@ -63,13 +68,23 @@ struct VerseContextSheet: View {
                     surahHeader(context: context)
 
                     ForEach(context.verses) { verse in
+                        let isBookmarked = viewModel.bookmarkedIdentifiers.contains(
+                            verse.reference.identifier)
                         VerseCardView(
                             model: verse.makeCardModel(
                                 language: viewModel.language,
                                 showArabic: viewModel.showArabicText,
-                                isHighlighted: verse.reference == context.target.reference
+                                isHighlighted: verse.reference == context.target.reference,
+                                isBookmarked: isBookmarked
                             ),
-                            bookmarkAccessibilityLabel: String(localized: "verse.action.bookmark")
+                            bookmarkAccessibilityLabel: String(
+                                localized: isBookmarked
+                                    ? "verse.action.remove_bookmark" : "verse.action.bookmark"
+                            ),
+                            onToggleBookmark: {
+                                viewModel.toggleBookmark(for: verse.reference)
+                                onBookmarksChanged()
+                            }
                         )
                         .id(verse.reference.identifier)
                     }
@@ -122,7 +137,7 @@ struct VerseContextSheet: View {
                 .foregroundStyle(AppColors.secondaryText)
 
             ForEach(footnotes, id: \.number) { note in
-                Text("[\(note.number)] \(note.text)")
+                Text(verbatim: "[\(note.number)] \(note.text)")
                     .font(AppTypography.footnote)
                     .foregroundStyle(AppColors.secondaryText)
                     .frame(maxWidth: .infinity, alignment: .leading)

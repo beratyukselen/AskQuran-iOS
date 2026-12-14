@@ -37,8 +37,8 @@ Users ask natural-language questions (e.g., *"Is backbiting forbidden?"*, *"Kul 
 2. **Inline Verified Verse Cards**
    - Every cited verse renders as a distinct card showing Surah name, `Surah:Ayah` badge, Arabic script (optional toggle), and selected translation.
    - Tapping any verse card opens the **Verse Context Sheet** showing the preceding 3 and following 3 verses (`±3`) from local storage—instantly and offline—to prevent out-of-context reading.
-3. **Translation Selector**
-   - Users can choose their preferred translation (initially curated Turkish and English translations) in Settings, updating rendered verse cards immediately.
+3. **Curated Single Translation per Language**
+   - Ships one carefully vetted translation per language (**Erhan Aktaş** for Turkish, **Mustafa Khattab — The Clear Quran** for English) with full attribution, keeping the offline corpus crisp, consistent, and compact (~8 MB uncompressed).
 4. **Local Chat History & Bookmarks**
    - Conversations and bookmarked verses persist locally via `SwiftData`.
    - Ability to start a new chat, browse previous threads, and delete conversations.
