@@ -1,9 +1,13 @@
 import Foundation
 
 /// A canonically validated reference to a specific verse in the Quran (`surah:ayah`).
-public struct VerseReference: Hashable, Sendable, Codable, Comparable, CustomStringConvertible {
+public struct VerseReference: Hashable, Sendable, Codable, Comparable, Identifiable, CustomStringConvertible {
     public let surah: Int
     public let ayah: Int
+
+    public var id: String {
+        identifier
+    }
 
     public init?(surah: Int, ayah: Int) {
         guard QuranCanon.isValid(surah: surah, ayah: ayah) else {
