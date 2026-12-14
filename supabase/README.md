@@ -16,13 +16,16 @@ Backend-for-Frontend (BFF) infrastructure for **AskQuran** (`Kuran'a Sor`) as de
 
 ```text
 event: meta
-data: {"cached":false,"model":"gemini-3.5-flash-lite","promptVersion":"v1","retrievedCount":14}
+data: {"cached":false,"model":"gemini-3.5-flash-lite","promptVersion":"v2","retrievedCount":14}
 
 event: delta
-data: {"text":"Kur'an metnine göre... [[17:32]]"}
+data: {"text":"Zina, Kur'an'da açıkça yasaklanan fiillerden biridir [[17:32]]..."}
 
 event: citations
 data: {"references":["17:32","25:68"]}
+
+event: followups
+data: {"suggestions":["Zina sonrası tövbe Kur'an'da nasıl geçer?","İffeti koruma konusunda hangi ayetler vardır?"]}
 
 event: done
 data: {"finishReason":"STOP"}

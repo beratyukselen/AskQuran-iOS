@@ -1,4 +1,7 @@
-import { handleAskRequest } from "../ask/index.ts";
+import {
+  collectContextVerseReferences,
+  handleAskRequest,
+} from "../ask/index.ts";
 import { handleReportRequest } from "../report/index.ts";
 import type { GeminiRagClient, GeminiStreamChunk } from "./gemini.ts";
 import { SlidingWindowRateLimiter } from "./guardrails.ts";
@@ -36,11 +39,11 @@ function makeMockVerse(reference: string, textTr: string): RetrievedVerse {
     surah_id: surahId,
     verse_number: verseNumber,
     reference,
-    surah_name_tr: "İsra",
-    surah_name_en: "Al-Isra",
+    surah_name_tr: "Furkan",
+    surah_name_en: "Al-Furqan",
     arabic_text: "وَلَا تَقْرَبُوا الزِّنَا",
     text_tr: textTr,
-    text_en: "Do not go near adultery.",
+    text_en: "Mock verse text.",
     semantic_similarity: 0.89,
     rrf_score: 0.03,
   };
@@ -54,6 +57,7 @@ Deno.test("handleAskRequest intercepts crisis messages without calling Gemini or
       embedCalled = true;
       return Promise.resolve([1]);
     },
+    rewriteSearchQuery: (q) => Promise.resolve(q),
     async *streamAnswer(): AsyncGenerator<GeminiStreamChunk> {
       yield { text: "should never run" };
     },
@@ -63,6 +67,7 @@ Deno.test("handleAskRequest intercepts crisis messages without calling Gemini or
     incrementSemanticCacheHit: () => Promise.resolve(),
     insertSemanticCacheEntry: () => Promise.resolve(),
     hybridSearchVerses: () => Promise.resolve([]),
+    fetchVersesByReferences: () => Promise.resolve([]),
   };
 
   const request = new Request("https://example.supabase.co/functions/v1/ask", {
@@ -88,16 +93,20 @@ Deno.test("handleAskRequest intercepts crisis messages without calling Gemini or
   assertEquals(events[3].data.finishReason, "CRISIS_GUARDRAIL");
 });
 
-Deno.test("handleAskRequest streams cache-miss answer, strips hallucinated tokens, and caches result", async () => {
+Deno.test("handleAskRequest streams cache-miss answer, strips hallucinations & <<FOLLOWUPS>>, and caches result", async () => {
   const insertedCache: SemanticCacheInsert[] = [];
   const backgroundTasks: Promise<unknown>[] = [];
 
   const gemini: GeminiRagClient = {
     model: "gemini-3.5-flash-lite",
     embedQuery: () => Promise.resolve([0.6, 0.8]),
+    rewriteSearchQuery: (q) => Promise.resolve(q),
     async *streamAnswer(): AsyncGenerator<GeminiStreamChunk> {
-      yield { text: "Kur'an metnine göre zinaya yaklaşmak açıkça yasaklanmıştır [[" };
-      yield { text: "17:32]]. Uydurma referans [[1:99]] filtrelenir." };
+      yield { text: "Zinaya yaklaşmak açıkça yasaklanmıştır [[" };
+      yield { text: "17:32]]. Uydurma referans [[1:99]] filtrelenir.\n\n<<FOLLOW" };
+      yield {
+        text: 'UPS>>["Zina sonrası tövbe Kur\'an\'da nasıl geçer?", "İffetle ilgili diğer ayetler nelerdir?"]<</FOLLOWUPS>>',
+      };
       yield { finishReason: "STOP" };
     },
   };
@@ -111,6 +120,7 @@ Deno.test("handleAskRequest streams cache-miss answer, strips hallucinated token
     },
     hybridSearchVerses: () =>
       Promise.resolve([makeMockVerse("17:32", "Zinaya yaklaşmayın.")]),
+    fetchVersesByReferences: () => Promise.resolve([]),
   };
 
   const request = new Request("https://example.supabase.co/functions/v1/ask", {
@@ -136,15 +146,87 @@ Deno.test("handleAskRequest streams cache-miss answer, strips hallucinated token
 
   assertEquals(events[0].data.cached, false);
   assert(!combinedText.includes("[[1:99]]"));
+  assert(!combinedText.includes("<<FOLLOWUPS>>"));
   assert(combinedText.includes("[[17:32]]"));
 
   const citationsEvent = events.find((e) => e.event === "citations");
   assertEquals(citationsEvent?.data.references, ["17:32"]);
+
+  const followUpsEvent = events.find((e) => e.event === "followups");
+  assertEquals(followUpsEvent?.data.suggestions, [
+    "Zina sonrası tövbe Kur'an'da nasıl geçer?",
+    "İffetle ilgili diğer ayetler nelerdir?",
+  ]);
+
   assertEquals(insertedCache.length, 1);
   assertEquals(insertedCache[0].citedReferences, ["17:32"]);
+  assertEquals(insertedCache[0].followUpSuggestions.length, 2);
 });
 
-Deno.test("handleAskRequest serves semantic cache hit without calling Gemini generation", async () => {
+Deno.test("handleAskRequest rewrites follow-up query and carries over previous citations + explicit context", async () => {
+  let embeddedQuery = "";
+  let fetchedRefs: string[] = [];
+
+  const gemini: GeminiRagClient = {
+    model: "gemini-3.5-flash-lite",
+    rewriteSearchQuery: () => Promise.resolve("Zina sonrası tövbe ve bağışlanma Kur'an ayetleri"),
+    embedQuery: (q) => {
+      embeddedQuery = q;
+      return Promise.resolve([0.6, 0.8]);
+    },
+    async *streamAnswer(): AsyncGenerator<GeminiStreamChunk> {
+      yield {
+        text: "Önceki sorunuzla bağlantılı olarak Furkan 68'in hemen devamında tövbe edenlerin bağışlanacağı belirtilir [[25:68]] [[25:70]].",
+      };
+      yield { finishReason: "STOP" };
+    },
+  };
+
+  const store: SupabaseRagStore = {
+    matchSemanticCache: () => Promise.resolve(null),
+    incrementSemanticCacheHit: () => Promise.resolve(),
+    insertSemanticCacheEntry: () => Promise.resolve(),
+    hybridSearchVerses: () =>
+      Promise.resolve([makeMockVerse("25:70", "Ancak tövbe edip inananlar hariç...")]),
+    fetchVersesByReferences: (refs) => {
+      fetchedRefs = [...refs];
+      return Promise.resolve([
+        makeMockVerse("25:68", "Zina etmezler..."),
+        makeMockVerse("25:70", "Ancak tövbe edip inananlar hariç..."),
+      ]);
+    },
+  };
+
+  const request = new Request("https://example.supabase.co/functions/v1/ask", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      question: "Peki 25:68'in devamında tövbe ederse affedilir mi?",
+      language: "tr",
+      history: [
+        { role: "user", content: "Zina gerçekten günah mı?" },
+        { role: "assistant", content: "Kur'an'da zina yasaktır [[17:32]] [[25:68]]." },
+      ],
+    }),
+  });
+
+  const response = await handleAskRequest(request, {
+    gemini,
+    store,
+    rateLimiter: new SlidingWindowRateLimiter(10, 60_000),
+  });
+
+  const events = await readSseEvents(response);
+  assertEquals(embeddedQuery, "Zina sonrası tövbe ve bağışlanma Kur'an ayetleri");
+  assert(fetchedRefs.includes("25:68"));
+  assert(fetchedRefs.includes("25:70"));
+  assert(fetchedRefs.includes("17:32"));
+
+  const citationsEvent = events.find((e) => e.event === "citations");
+  assertEquals(citationsEvent?.data.references, ["25:68", "25:70"]);
+});
+
+Deno.test("handleAskRequest serves semantic cache hit including cached follow-ups", async () => {
   let streamCalled = false;
   let incrementedId = "";
   const backgroundTasks: Promise<unknown>[] = [];
@@ -154,6 +236,7 @@ Deno.test("handleAskRequest serves semantic cache hit without calling Gemini gen
     question_text: "Zina günah mı?",
     answer_markdown: "Kur'an metninde zinaya yaklaşmama emri yer alır [[17:32]].",
     cited_references: ["17:32"],
+    follow_up_suggestions: ["Zina sonrası tövbe nasıl anlatılır?"],
     model_name: "gemini-3.5-flash-lite",
     similarity: 0.97,
   };
@@ -161,6 +244,7 @@ Deno.test("handleAskRequest serves semantic cache hit without calling Gemini gen
   const gemini: GeminiRagClient = {
     model: "gemini-3.5-flash-lite",
     embedQuery: () => Promise.resolve([0.6, 0.8]),
+    rewriteSearchQuery: (q) => Promise.resolve(q),
     async *streamAnswer(): AsyncGenerator<GeminiStreamChunk> {
       streamCalled = true;
       yield { text: "unused" };
@@ -175,6 +259,7 @@ Deno.test("handleAskRequest serves semantic cache hit without calling Gemini gen
     },
     insertSemanticCacheEntry: () => Promise.resolve(),
     hybridSearchVerses: () => Promise.resolve([]),
+    fetchVersesByReferences: () => Promise.resolve([]),
   };
 
   const request = new Request("https://example.supabase.co/functions/v1/ask", {
@@ -196,8 +281,19 @@ Deno.test("handleAskRequest serves semantic cache hit without calling Gemini gen
   assert(!streamCalled);
   assertEquals(events[0].data.cached, true);
   assertEquals(events.find((e) => e.event === "citations")?.data.references, ["17:32"]);
+  assertEquals(events.find((e) => e.event === "followups")?.data.suggestions, [
+    "Zina sonrası tövbe nasıl anlatılır?",
+  ]);
   assertEquals(events.find((e) => e.event === "done")?.data.finishReason, "CACHE_HIT");
   assertEquals(incrementedId, "cache-uuid-1");
+});
+
+Deno.test("collectContextVerseReferences prioritizes explicit references and carries recent history", () => {
+  const refs = collectContextVerseReferences("25:68 ayetini açar mısın?", [
+    { role: "user", content: "Zina günah mı?" },
+    { role: "assistant", content: "İlgili ayetler [[17:32]] ve [[24:2]]." },
+  ]);
+  assertEquals(refs, ["25:67", "25:68", "25:69", "25:70", "17:32", "24:2"]);
 });
 
 Deno.test("handleReportRequest validates and persists user flags cleanly", async () => {

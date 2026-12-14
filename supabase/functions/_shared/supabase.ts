@@ -12,6 +12,7 @@ export interface SemanticCacheInsert {
   queryEmbedding: readonly number[];
   answerMarkdown: string;
   citedReferences: readonly string[];
+  followUpSuggestions: readonly string[];
   modelName: string;
   promptVersion: string;
 }
@@ -34,6 +35,8 @@ export interface SupabaseRagStore {
     language: SupportedLanguage,
     matchCount?: number,
   ): Promise<RetrievedVerse[]>;
+
+  fetchVersesByReferences(references: readonly string[]): Promise<RetrievedVerse[]>;
 }
 
 export interface SupabaseReportStore {
@@ -52,6 +55,18 @@ export function buildSupabaseAuthHeaders(serviceKey: string): Record<string, str
     headers["Authorization"] = `Bearer ${serviceKey}`;
   }
   return headers;
+}
+
+interface RawQuranVerseRow {
+  id: number;
+  surah_id: number;
+  verse_number: number;
+  reference: string;
+  surah_name_tr: string;
+  surah_name_en: string;
+  arabic_text: string;
+  text_tr: string;
+  text_en: string;
 }
 
 export class HttpSupabaseStore implements SupabaseRagStore, SupabaseReportStore {
@@ -73,7 +88,7 @@ export class HttpSupabaseStore implements SupabaseRagStore, SupabaseReportStore 
     queryEmbedding: readonly number[],
     language: SupportedLanguage,
     promptVersion: string,
-    threshold = 0.94,
+    threshold = 0.95,
   ): Promise<SemanticCacheHit | null> {
     const rows = await this.rpc<SemanticCacheHit[]>("match_semantic_cache", {
       query_embedding: formatPgVector(queryEmbedding),
@@ -97,6 +112,7 @@ export class HttpSupabaseStore implements SupabaseRagStore, SupabaseReportStore 
       query_embedding: formatPgVector(entry.queryEmbedding),
       answer_markdown: entry.answerMarkdown,
       cited_references: [...entry.citedReferences],
+      follow_up_suggestions: [...entry.followUpSuggestions],
       model_name: entry.modelName,
       prompt_version: entry.promptVersion,
     });
@@ -114,6 +130,59 @@ export class HttpSupabaseStore implements SupabaseRagStore, SupabaseReportStore 
       match_language: language,
       match_count: matchCount,
     });
+  }
+
+  async fetchVersesByReferences(references: readonly string[]): Promise<RetrievedVerse[]> {
+    if (references.length === 0) {
+      return [];
+    }
+
+    const encodedList = references.map((ref) => encodeURIComponent(ref)).join(",");
+    const select =
+      "id,surah_id,verse_number,reference,surah_name_tr,surah_name_en,arabic_text,text_tr,text_en";
+    const url = `${this.baseUrl}/rest/v1/quran_verses?reference=in.(${encodedList})&select=${select}`;
+
+    const response = await this.fetchImpl(url, {
+      method: "GET",
+      headers: {
+        ...this.authHeaders,
+        Accept: "application/json",
+      },
+    });
+
+    if (!response.ok) {
+      const errorBody = await response.text().catch(() => "");
+      throw new Error(
+        `Supabase verse lookup failed (${response.status}): ${errorBody.slice(0, 300)}`,
+      );
+    }
+
+    const rows = (await response.json()) as RawQuranVerseRow[];
+    const byReference = new Map<string, RetrievedVerse>();
+    for (const row of rows) {
+      byReference.set(row.reference, {
+        verse_id: row.id,
+        surah_id: row.surah_id,
+        verse_number: row.verse_number,
+        reference: row.reference,
+        surah_name_tr: row.surah_name_tr,
+        surah_name_en: row.surah_name_en,
+        arabic_text: row.arabic_text,
+        text_tr: row.text_tr,
+        text_en: row.text_en,
+        semantic_similarity: 1.0,
+        rrf_score: 0.0,
+      });
+    }
+
+    const ordered: RetrievedVerse[] = [];
+    for (const ref of references) {
+      const match = byReference.get(ref);
+      if (match) {
+        ordered.push(match);
+      }
+    }
+    return ordered;
   }
 
   async insertResponseReport(report: ReportRequest): Promise<void> {
