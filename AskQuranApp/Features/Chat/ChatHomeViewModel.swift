@@ -4,7 +4,8 @@ import Observation
 import QuranCore
 
 /// Presentation model coordinating live SSE streaming, incremental local SQLite citation hydration,
-/// cancellation, retries, `±3` verse context inspection, and App Store response reporting.
+/// SwiftData conversation history, verse bookmarks, live reading preferences, cancellation, retries,
+/// `±3` verse context inspection, and App Store response reporting.
 @Observable
 @MainActor
 final class ChatHomeViewModel {
@@ -14,44 +15,58 @@ final class ChatHomeViewModel {
     }
 
     private static let maxHistoryTurns = 6
+    private static let maxConversationTitleLength = 80
 
-    let language: SupportedLanguage
     let suggestedPrompts: [SuggestedPrompt]
+    let preferences: AppPreferences
 
     private let apiClient: any AskQuranAPIClientProtocol
     private let quranRepository: any QuranRepositoryProtocol
     private let hydrateCitationsUseCase: HydrateCitationsUseCase
+    private let userDataStore: any UserDataStoreProtocol
 
     var messages: [ChatMessage] = []
     var draftText: String = ""
-    var showArabicText: Bool = true
     var selectedContextReference: VerseReference?
     var reportingTarget: ReportTarget?
     var showReportConfirmationBanner: Bool = false
+    private(set) var activeConversationID: UUID?
+    private(set) var bookmarkedIdentifiers: Set<String> = []
     private(set) var isStreaming: Bool = false
 
-    private var activeTranslatorID: Int?
+    private var cachedTranslatorByLanguage: [SupportedLanguage: Int] = [:]
     private var streamTask: Task<Void, Never>?
+
+    var language: SupportedLanguage {
+        preferences.effectiveLanguage
+    }
+
+    var showArabicText: Bool {
+        preferences.showArabicText
+    }
 
     var canSendDraft: Bool {
         !isStreaming && !draftText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     init(
-        language: SupportedLanguage,
+        preferences: AppPreferences,
         apiClient: any AskQuranAPIClientProtocol,
         quranRepository: any QuranRepositoryProtocol,
-        hydrateCitationsUseCase: HydrateCitationsUseCase
+        hydrateCitationsUseCase: HydrateCitationsUseCase,
+        userDataStore: any UserDataStoreProtocol
     ) {
-        self.language = language
+        self.preferences = preferences
         self.apiClient = apiClient
         self.quranRepository = quranRepository
         self.hydrateCitationsUseCase = hydrateCitationsUseCase
+        self.userDataStore = userDataStore
         self.suggestedPrompts = [
             SuggestedPrompt(id: "patience", localizationKey: "chat.suggestion.patience"),
             SuggestedPrompt(id: "justice", localizationKey: "chat.suggestion.justice"),
             SuggestedPrompt(id: "gratitude", localizationKey: "chat.suggestion.gratitude"),
         ]
+        self.bookmarkedIdentifiers = (try? userDataStore.bookmarkedIdentifiers()) ?? []
     }
 
     /// Sends the current `draftText` and clears the composer immediately.
@@ -75,6 +90,10 @@ final class ChatHomeViewModel {
         cancelActiveStream(markAsStopped: true)
         showReportConfirmationBanner = false
 
+        if activeConversationID == nil {
+            activeConversationID = UUID()
+        }
+
         let historyPayload = buildRecentHistory()
         let userMessage = ChatMessage(role: .user, text: question, status: .completed)
         let assistantMessageID = UUID()
@@ -89,15 +108,20 @@ final class ChatHomeViewModel {
         messages.append(assistantPlaceholder)
         isStreaming = true
 
+        let requestLanguage = language
         let requestPayload = AskRequestPayload(
             question: question,
-            language: language.rawValue,
+            language: requestLanguage.rawValue,
             history: historyPayload
         )
 
         let task = Task { [weak self] in
             guard let self else { return }
-            await self.consumeStream(payload: requestPayload, assistantMessageID: assistantMessageID)
+            await self.consumeStream(
+                payload: requestPayload,
+                assistantMessageID: assistantMessageID,
+                requestLanguage: requestLanguage
+            )
         }
         streamTask = task
         return task
@@ -106,6 +130,7 @@ final class ChatHomeViewModel {
     /// Cancels the in-flight SSE stream while preserving partial prose and already-hydrated verses.
     func stopStreaming() {
         cancelActiveStream(markAsStopped: true)
+        persistActiveConversationIfNeeded()
     }
 
     /// Retries a failed assistant response by re-sending its preceding user question.
@@ -127,11 +152,60 @@ final class ChatHomeViewModel {
     /// Clears the active conversation and cancels any running stream.
     func startNewConversation() {
         cancelActiveStream(markAsStopped: false)
+        activeConversationID = nil
         messages.removeAll()
         draftText = ""
         selectedContextReference = nil
         reportingTarget = nil
         showReportConfirmationBanner = false
+    }
+
+    /// Loads a persisted conversation thread from SwiftData and hydrates verified verse cards offline.
+    func loadConversation(id: UUID) async {
+        cancelActiveStream(markAsStopped: false)
+        showReportConfirmationBanner = false
+
+        guard let loaded = try? userDataStore.fetchMessages(conversationID: id) else {
+            return
+        }
+
+        activeConversationID = id
+        messages = loaded
+        await rehydrateAllMessages()
+    }
+
+    /// Syncs state when a conversation is deleted from `LibrarySheet`.
+    func handleConversationDeleted(id: UUID) {
+        if activeConversationID == id {
+            startNewConversation()
+        }
+    }
+
+    /// Syncs state when all conversation history is cleared from `SettingsSheet`.
+    func handleAllConversationsCleared() {
+        startNewConversation()
+    }
+
+    /// Toggles bookmark persistence for a verse reference and updates UI immediately.
+    func toggleBookmark(for reference: VerseReference) {
+        guard let isNowBookmarked = try? userDataStore.toggleBookmark(reference: reference) else {
+            return
+        }
+        if isNowBookmarked {
+            bookmarkedIdentifiers.insert(reference.identifier)
+        } else {
+            bookmarkedIdentifiers.remove(reference.identifier)
+        }
+    }
+
+    /// Reloads the bookmarked verse set after mutations inside `LibrarySheet`, `VerseContextSheet`, or `SettingsSheet`.
+    func refreshBookmarks() {
+        bookmarkedIdentifiers = (try? userDataStore.bookmarkedIdentifiers()) ?? []
+    }
+
+    /// Re-hydrates all visible verse cards when the user switches response language in `SettingsSheet`.
+    func handlePreferencesChanged() async {
+        await rehydrateAllMessages()
     }
 
     /// Opens the offline `±3` surrounding-verse context sheet for a tapped citation or card.
@@ -169,10 +243,15 @@ final class ChatHomeViewModel {
         showReportConfirmationBanner = true
     }
 
-    private func consumeStream(payload: AskRequestPayload, assistantMessageID: UUID) async {
+    private func consumeStream(
+        payload: AskRequestPayload,
+        assistantMessageID: UUID,
+        requestLanguage: SupportedLanguage
+    ) async {
         defer {
             isStreaming = false
             streamTask = nil
+            persistActiveConversationIfNeeded()
         }
 
         do {
@@ -202,7 +281,8 @@ final class ChatHomeViewModel {
                     if extractedReferences.count > previousCount {
                         await hydrateVerses(
                             for: assistantMessageID,
-                            references: extractedReferences
+                            references: extractedReferences,
+                            targetLanguage: requestLanguage
                         )
                     }
 
@@ -216,7 +296,11 @@ final class ChatHomeViewModel {
                         )
                         message.citedReferences = mergedReferences
                     }
-                    await hydrateVerses(for: assistantMessageID, references: mergedReferences)
+                    await hydrateVerses(
+                        for: assistantMessageID,
+                        references: mergedReferences,
+                        targetLanguage: requestLanguage
+                    )
 
                 case .done:
                     var finalReferences: [VerseReference] = []
@@ -229,7 +313,11 @@ final class ChatHomeViewModel {
                         message.citedReferences = finalReferences
                         message.status = .completed
                     }
-                    await hydrateVerses(for: assistantMessageID, references: finalReferences)
+                    await hydrateVerses(
+                        for: assistantMessageID,
+                        references: finalReferences,
+                        targetLanguage: requestLanguage
+                    )
 
                 case .serverError(_, let serverMessage):
                     updateMessage(id: assistantMessageID) { message in
@@ -271,15 +359,28 @@ final class ChatHomeViewModel {
         }
     }
 
+    private func rehydrateAllMessages() async {
+        let targetLanguage = language
+        let currentMessages = messages
+        for message in currentMessages where message.role == .assistant && !message.citedReferences.isEmpty {
+            await hydrateVerses(
+                for: message.id,
+                references: message.citedReferences,
+                targetLanguage: targetLanguage
+            )
+        }
+    }
+
     private func hydrateVerses(
         for assistantMessageID: UUID,
-        references: [VerseReference]
+        references: [VerseReference],
+        targetLanguage: SupportedLanguage
     ) async {
         guard !references.isEmpty else {
             return
         }
 
-        guard let translatorID = await resolveTranslatorID() else {
+        guard let translatorID = await resolveTranslatorID(for: targetLanguage) else {
             return
         }
 
@@ -307,15 +408,44 @@ final class ChatHomeViewModel {
         }
     }
 
-    private func resolveTranslatorID() async -> Int? {
-        if let activeTranslatorID {
-            return activeTranslatorID
+    private func resolveTranslatorID(for targetLanguage: SupportedLanguage) async -> Int? {
+        if let cached = cachedTranslatorByLanguage[targetLanguage] {
+            return cached
         }
-        guard let translator = try? await quranRepository.defaultTranslator(for: language) else {
+        guard let translator = try? await quranRepository.defaultTranslator(for: targetLanguage) else {
             return nil
         }
-        activeTranslatorID = translator.id
+        cachedTranslatorByLanguage[targetLanguage] = translator.id
         return translator.id
+    }
+
+    private func persistActiveConversationIfNeeded() {
+        guard
+            let conversationID = activeConversationID,
+            let firstQuestion = messages.first(where: { $0.role == .user })?.text,
+            !firstQuestion.isEmpty
+        else {
+            return
+        }
+
+        // Only persist settled turns that have at least one non-empty assistant reply or user turn.
+        let persistable = messages.filter { message in
+            if message.role == .user {
+                return true
+            }
+            return !message.text.isEmpty
+        }
+        guard persistable.count >= 2 else {
+            return
+        }
+
+        let title = String(firstQuestion.prefix(Self.maxConversationTitleLength))
+        try? userDataStore.saveConversation(
+            id: conversationID,
+            title: title,
+            language: language,
+            messages: persistable
+        )
     }
 
     private func buildRecentHistory() -> [AskConversationTurn] {

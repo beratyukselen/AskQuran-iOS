@@ -26,7 +26,8 @@ struct AppDependencyContainerTests {
         let container = AppDependencyContainer(
             environment: environment,
             httpClient: StubHTTPClient(),
-            language: .turkish
+            language: .turkish,
+            inMemoryPersistence: true
         )
 
         let viewModel = container.makeChatHomeViewModel()

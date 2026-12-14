@@ -19,9 +19,11 @@ final class VerseContextViewModel {
 
     private let fetchVerseContextUseCase: FetchVerseContextUseCase
     private let quranRepository: any QuranRepositoryProtocol
+    private let userDataStore: (any UserDataStoreProtocol)?
     private let window: Int
 
     private(set) var state: LoadState = .loading
+    private(set) var bookmarkedIdentifiers: Set<String> = []
 
     init(
         reference: VerseReference,
@@ -29,7 +31,8 @@ final class VerseContextViewModel {
         showArabicText: Bool = true,
         window: Int = 3,
         fetchVerseContextUseCase: FetchVerseContextUseCase,
-        quranRepository: any QuranRepositoryProtocol
+        quranRepository: any QuranRepositoryProtocol,
+        userDataStore: (any UserDataStoreProtocol)? = nil
     ) {
         self.reference = reference
         self.language = language
@@ -37,10 +40,13 @@ final class VerseContextViewModel {
         self.window = window
         self.fetchVerseContextUseCase = fetchVerseContextUseCase
         self.quranRepository = quranRepository
+        self.userDataStore = userDataStore
+        self.bookmarkedIdentifiers = (try? userDataStore?.bookmarkedIdentifiers()) ?? []
     }
 
     func load() async {
         state = .loading
+        bookmarkedIdentifiers = (try? userDataStore?.bookmarkedIdentifiers()) ?? []
         do {
             let translator = try await quranRepository.defaultTranslator(for: language)
             let context = try await fetchVerseContextUseCase.execute(
@@ -51,6 +57,17 @@ final class VerseContextViewModel {
             state = .loaded(context)
         } catch {
             state = .failed
+        }
+    }
+
+    func toggleBookmark(for reference: VerseReference) {
+        guard let isBookmarked = try? userDataStore?.toggleBookmark(reference: reference) else {
+            return
+        }
+        if isBookmarked {
+            bookmarkedIdentifiers.insert(reference.identifier)
+        } else {
+            bookmarkedIdentifiers.remove(reference.identifier)
         }
     }
 }

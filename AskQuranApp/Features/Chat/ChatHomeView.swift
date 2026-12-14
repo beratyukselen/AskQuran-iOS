@@ -4,20 +4,31 @@ import QuranCore
 import SwiftUI
 
 /// Primary chat-first screen connecting cold-start suggestions, live SSE streaming answers,
-/// offline-hydrated verified verse cards, `±3` verse context inspection, and response reporting.
+/// offline-hydrated verified verse cards, SwiftData history/bookmarks library, settings,
+/// `±3` verse context inspection, and response reporting.
 struct ChatHomeView: View {
+    @Environment(\.locale) private var locale
     @State private var viewModel: ChatHomeViewModel
+    @State private var isShowingLibrary = false
+    @State private var isShowingSettings = false
+
     private let makeVerseContextViewModel: (VerseReference, Bool) -> VerseContextViewModel
     private let makeReportResponseViewModel: (ReportTarget) -> ReportResponseViewModel
+    private let makeLibraryViewModel: () -> LibraryViewModel
+    private let makeSettingsViewModel: () -> SettingsViewModel
 
     init(
         viewModel: ChatHomeViewModel,
         makeVerseContextViewModel: @escaping (VerseReference, Bool) -> VerseContextViewModel,
-        makeReportResponseViewModel: @escaping (ReportTarget) -> ReportResponseViewModel
+        makeReportResponseViewModel: @escaping (ReportTarget) -> ReportResponseViewModel,
+        makeLibraryViewModel: @escaping () -> LibraryViewModel,
+        makeSettingsViewModel: @escaping () -> SettingsViewModel
     ) {
         _viewModel = State(initialValue: viewModel)
         self.makeVerseContextViewModel = makeVerseContextViewModel
         self.makeReportResponseViewModel = makeReportResponseViewModel
+        self.makeLibraryViewModel = makeLibraryViewModel
+        self.makeSettingsViewModel = makeSettingsViewModel
     }
 
     var body: some View {
@@ -27,8 +38,17 @@ struct ChatHomeView: View {
                 .navigationTitle(Text("app.title"))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    if !viewModel.messages.isEmpty {
-                        ToolbarItem(placement: .topBarTrailing) {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button {
+                            isShowingLibrary = true
+                        } label: {
+                            Image(systemName: "books.vertical")
+                        }
+                        .accessibilityLabel(Text("library.open_button"))
+                    }
+
+                    ToolbarItemGroup(placement: .topBarTrailing) {
+                        if !viewModel.messages.isEmpty {
                             Button {
                                 viewModel.startNewConversation()
                             } label: {
@@ -36,6 +56,13 @@ struct ChatHomeView: View {
                             }
                             .accessibilityLabel(Text("chat.action.new_chat"))
                         }
+
+                        Button {
+                            isShowingSettings = true
+                        } label: {
+                            Image(systemName: "gearshape")
+                        }
+                        .accessibilityLabel(Text("settings.open_button"))
                     }
                 }
                 .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -51,9 +78,44 @@ struct ChatHomeView: View {
                         }
                     )
                 }
+                .sheet(isPresented: $isShowingLibrary) {
+                    LibrarySheet(
+                        viewModel: makeLibraryViewModel(),
+                        activeConversationID: viewModel.activeConversationID,
+                        onSelectConversation: { conversationID in
+                            Task { await viewModel.loadConversation(id: conversationID) }
+                        },
+                        onDeleteConversation: { deletedID in
+                            viewModel.handleConversationDeleted(id: deletedID)
+                        },
+                        onOpenVerseContext: { reference in
+                            viewModel.openVerseContext(for: reference)
+                        },
+                        onBookmarksChanged: {
+                            viewModel.refreshBookmarks()
+                        }
+                    )
+                }
+                .sheet(isPresented: $isShowingSettings) {
+                    SettingsSheet(
+                        viewModel: makeSettingsViewModel(),
+                        onPreferencesChanged: {
+                            Task { await viewModel.handlePreferencesChanged() }
+                        },
+                        onHistoryCleared: {
+                            viewModel.handleAllConversationsCleared()
+                        },
+                        onBookmarksCleared: {
+                            viewModel.refreshBookmarks()
+                        }
+                    )
+                }
                 .sheet(item: $viewModel.selectedContextReference) { reference in
                     VerseContextSheet(
-                        viewModel: makeVerseContextViewModel(reference, viewModel.showArabicText)
+                        viewModel: makeVerseContextViewModel(reference, viewModel.showArabicText),
+                        onBookmarksChanged: {
+                            viewModel.refreshBookmarks()
+                        }
                     )
                 }
                 .sheet(item: $viewModel.reportingTarget) { target in
@@ -94,7 +156,8 @@ struct ChatHomeView: View {
                     ForEach(viewModel.suggestedPrompts) { prompt in
                         PromptSuggestionChip(title: LocalizedStringKey(prompt.localizationKey)) {
                             let localizedQuestion = String(
-                                localized: String.LocalizationValue(prompt.localizationKey)
+                                localized: String.LocalizationValue(prompt.localizationKey),
+                                locale: locale
                             )
                             viewModel.sendQuestion(localizedQuestion)
                         }
@@ -121,8 +184,12 @@ struct ChatHomeView: View {
                             message: message,
                             language: viewModel.language,
                             showArabicText: viewModel.showArabicText,
+                            bookmarkedIdentifiers: viewModel.bookmarkedIdentifiers,
                             onOpenVerseContext: { reference in
                                 viewModel.openVerseContext(for: reference)
+                            },
+                            onToggleBookmark: { reference in
+                                viewModel.toggleBookmark(for: reference)
                             },
                             onRetry: {
                                 viewModel.retryMessage(id: message.id)

@@ -12,7 +12,9 @@ struct ChatMessageRowView: View {
     let message: ChatMessage
     let language: SupportedLanguage
     let showArabicText: Bool
+    let bookmarkedIdentifiers: Set<String>
     let onOpenVerseContext: (VerseReference) -> Void
+    let onToggleBookmark: (VerseReference) -> Void
     let onRetry: () -> Void
     let onReport: () -> Void
 
@@ -115,15 +117,22 @@ struct ChatMessageRowView: View {
             .padding(.top, AppSpacing.xxs)
 
             ForEach(message.hydratedVerses) { verse in
+                let isBookmarked = bookmarkedIdentifiers.contains(verse.reference.identifier)
                 VerseCardView(
                     model: verse.makeCardModel(
                         language: language,
-                        showArabic: showArabicText
+                        showArabic: showArabicText,
+                        isBookmarked: isBookmarked
                     ),
                     contextActionLabel: String(localized: "verse.action.view_context"),
-                    bookmarkAccessibilityLabel: String(localized: "verse.action.bookmark"),
+                    bookmarkAccessibilityLabel: String(
+                        localized: isBookmarked ? "verse.action.remove_bookmark" : "verse.action.bookmark"
+                    ),
                     onTapContext: {
                         onOpenVerseContext(verse.reference)
+                    },
+                    onToggleBookmark: {
+                        onToggleBookmark(verse.reference)
                     }
                 )
             }

@@ -26,9 +26,9 @@ Offline Python 3 tooling (zero external dependencies) for building and verifying
 
    ```bash
    python3 scripts/build_quran_corpus.py build \
-     --authors 105,34 \
+     --authors 105,112 \
      --default-tr 105 \
-     --default-en 34
+     --default-en 112
    ```
 
    Raw API responses are cached under `scripts/.cache/` (gitignored), so interrupted runs resume seamlessly without burning rate limits.
