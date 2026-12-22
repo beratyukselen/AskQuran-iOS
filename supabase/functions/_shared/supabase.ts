@@ -37,6 +37,8 @@ export interface SupabaseRagStore {
   ): Promise<RetrievedVerse[]>;
 
   fetchVersesByReferences(references: readonly string[]): Promise<RetrievedVerse[]>;
+
+  pingDatabase(): Promise<boolean>;
 }
 
 export interface SupabaseReportStore {
@@ -183,6 +185,22 @@ export class HttpSupabaseStore implements SupabaseRagStore, SupabaseReportStore 
       }
     }
     return ordered;
+  }
+
+  async pingDatabase(): Promise<boolean> {
+    const url = `${this.baseUrl}/rest/v1/quran_verses?select=id&limit=1`;
+    const response = await this.fetchImpl(url, {
+      method: "GET",
+      headers: {
+        ...this.authHeaders,
+        Accept: "application/json",
+      },
+    });
+    if (!response.ok) {
+      return false;
+    }
+    const rows = (await response.json()) as Array<{ id: number }>;
+    return Array.isArray(rows) && rows.length > 0;
   }
 
   async insertResponseReport(report: ReportRequest): Promise<void> {

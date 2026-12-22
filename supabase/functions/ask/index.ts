@@ -12,7 +12,9 @@ import {
 } from "../_shared/gemini.ts";
 import {
   buildCrisisResponse,
+  buildGreetingResponse,
   detectCrisisIntent,
+  detectStandaloneGreeting,
   resolveClientKey,
   SlidingWindowRateLimiter,
   validateAskRequest,
@@ -169,9 +171,36 @@ export async function handleAskRequest(
     return new Response(null, { status: 204, headers: CORS_HEADERS });
   }
 
+  // Lightweight zero-LLM health & keep-alive probe (`GET /functions/v1/ask`) touching PostgreSQL.
+  if (request.method === "GET") {
+    try {
+      const dbReady = await deps.store.pingDatabase();
+      if (!dbReady) {
+        return jsonResponse(
+          { status: "degraded", service: "askquran-bff", database: "unavailable" },
+          503,
+        );
+      }
+      return jsonResponse(
+        {
+          status: "ok",
+          service: "askquran-bff",
+          promptVersion: PROMPT_VERSION,
+          database: "ready",
+        },
+        200,
+      );
+    } catch {
+      return jsonResponse(
+        { status: "degraded", service: "askquran-bff", database: "error" },
+        503,
+      );
+    }
+  }
+
   if (request.method !== "POST") {
     return jsonResponse(
-      { code: "METHOD_NOT_ALLOWED", message: "Only POST requests are supported." },
+      { code: "METHOD_NOT_ALLOWED", message: "Only GET and POST requests are supported." },
       405,
     );
   }
@@ -226,6 +255,30 @@ export async function handleAskRequest(
         controller.enqueue(encodeSseEvent("delta", { text: crisisText }));
         controller.enqueue(encodeSseEvent("citations", { references: [] }));
         controller.enqueue(encodeSseEvent("done", { finishReason: "CRISIS_GUARDRAIL" }));
+        controller.close();
+      },
+    });
+
+    return new Response(stream, { status: 200, headers: SSE_HEADERS });
+  }
+
+  // Warm fast-path for standalone casual greetings (e.g., "naber", "selam", "hi") without forcing unrelated verses.
+  if (askRequest.history.length === 0 && detectStandaloneGreeting(askRequest.question)) {
+    const greeting = buildGreetingResponse(askRequest.language);
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(
+          encodeSseEvent("meta", {
+            cached: false,
+            model: "conversational-greeting",
+            promptVersion: PROMPT_VERSION,
+            retrievedCount: 0,
+          }),
+        );
+        controller.enqueue(encodeSseEvent("delta", { text: greeting.text }));
+        controller.enqueue(encodeSseEvent("citations", { references: [] }));
+        controller.enqueue(encodeSseEvent("followups", { suggestions: greeting.suggestions }));
+        controller.enqueue(encodeSseEvent("done", { finishReason: "GREETING" }));
         controller.close();
       },
     });

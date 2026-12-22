@@ -68,6 +68,7 @@ Deno.test("handleAskRequest intercepts crisis messages without calling Gemini or
     insertSemanticCacheEntry: () => Promise.resolve(),
     hybridSearchVerses: () => Promise.resolve([]),
     fetchVersesByReferences: () => Promise.resolve([]),
+    pingDatabase: () => Promise.resolve(true),
   };
 
   const request = new Request("https://example.supabase.co/functions/v1/ask", {
@@ -121,6 +122,7 @@ Deno.test("handleAskRequest streams cache-miss answer, strips hallucinations & <
     hybridSearchVerses: () =>
       Promise.resolve([makeMockVerse("17:32", "Zinaya yaklaşmayın.")]),
     fetchVersesByReferences: () => Promise.resolve([]),
+    pingDatabase: () => Promise.resolve(true),
   };
 
   const request = new Request("https://example.supabase.co/functions/v1/ask", {
@@ -195,6 +197,7 @@ Deno.test("handleAskRequest rewrites follow-up query and carries over previous c
         makeMockVerse("25:70", "Ancak tövbe edip inananlar hariç..."),
       ]);
     },
+    pingDatabase: () => Promise.resolve(true),
   };
 
   const request = new Request("https://example.supabase.co/functions/v1/ask", {
@@ -260,6 +263,7 @@ Deno.test("handleAskRequest serves semantic cache hit including cached follow-up
     insertSemanticCacheEntry: () => Promise.resolve(),
     hybridSearchVerses: () => Promise.resolve([]),
     fetchVersesByReferences: () => Promise.resolve([]),
+    pingDatabase: () => Promise.resolve(true),
   };
 
   const request = new Request("https://example.supabase.co/functions/v1/ask", {
@@ -326,4 +330,59 @@ Deno.test("handleReportRequest validates and persists user flags cleanly", async
   assertEquals(response.status, 201);
   assertEquals(savedReports.length, 1);
   assertEquals(savedReports[0].citedReferences, ["2:153"]);
+});
+
+Deno.test("handleAskRequest serves GET health keep-alive check and casual greetings cleanly", async () => {
+  const gemini: GeminiRagClient = {
+    model: "gemini-3.5-flash-lite",
+    embedQuery: () => Promise.reject(new Error("should not call Gemini")),
+    rewriteSearchQuery: (q) => Promise.resolve(q),
+    async *streamAnswer(): AsyncGenerator<GeminiStreamChunk> {
+      yield { text: "unused" };
+    },
+  };
+
+  let dbAlive = true;
+  const store: SupabaseRagStore = {
+    matchSemanticCache: () => Promise.resolve(null),
+    incrementSemanticCacheHit: () => Promise.resolve(),
+    insertSemanticCacheEntry: () => Promise.resolve(),
+    hybridSearchVerses: () => Promise.resolve([]),
+    fetchVersesByReferences: () => Promise.resolve([]),
+    pingDatabase: () => Promise.resolve(dbAlive),
+  };
+
+  const deps = {
+    gemini,
+    store,
+    rateLimiter: new SlidingWindowRateLimiter(10, 60_000),
+  };
+
+  const healthOk = await handleAskRequest(
+    new Request("https://example.supabase.co/functions/v1/ask", { method: "GET" }),
+    deps,
+  );
+  assertEquals(healthOk.status, 200);
+
+  dbAlive = false;
+  const healthDegraded = await handleAskRequest(
+    new Request("https://example.supabase.co/functions/v1/ask", { method: "GET" }),
+    deps,
+  );
+  assertEquals(healthDegraded.status, 503);
+
+  const greetingRes = await handleAskRequest(
+    new Request("https://example.supabase.co/functions/v1/ask", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question: "naber", language: "tr" }),
+    }),
+    deps,
+  );
+  assertEquals(greetingRes.status, 200);
+  const events = await readSseEvents(greetingRes);
+  assertEquals(events[0].data.model, "conversational-greeting");
+  assertEquals(events.find((e) => e.event === "citations")?.data.references, []);
+  assertEquals((events.find((e) => e.event === "followups")?.data.suggestions as string[]).length, 3);
+  assertEquals(events.find((e) => e.event === "done")?.data.finishReason, "GREETING");
 });
