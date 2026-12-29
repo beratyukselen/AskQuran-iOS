@@ -379,6 +379,24 @@
         }
       }
     },
+    "chat.followups.header": {
+      "comment": "Subtle section heading above tappable follow-up suggestion chips.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continue exploring"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sohbeti derinleştir"
+          }
+        }
+      }
+    },
     "chat.status.stopped": {
       "comment": "Subtle caption shown when the user manually stopped streaming.",
       "extractionState": "manual",

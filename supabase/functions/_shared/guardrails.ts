@@ -8,7 +8,7 @@ import type {
 } from "./types.ts";
 
 export const MAX_QUESTION_LENGTH = 600;
-export const MIN_QUESTION_LENGTH = 3;
+export const MIN_QUESTION_LENGTH = 2;
 export const MAX_HISTORY_MESSAGES = 6;
 export const MAX_HISTORY_MESSAGE_LENGTH = 800;
 export const MAX_REPORT_DETAILS_LENGTH = 1000;
@@ -218,6 +218,53 @@ export function buildCrisisResponse(language: SupportedLanguage): string {
     "",
     "Mümkünse güvendiğiniz bir yakınınızla, ailenizden biriyle veya bir sağlık uzmanıyla hemen iletişime geçin.",
   ].join("\n");
+}
+
+/**
+ * Matches standalone casual greetings / small-talk openers (e.g., "naber", "selam", "merhaba", "hi", "hello")
+ * without matching real questions that merely start with a greeting (e.g., "Selam, zina günah mı?").
+ */
+const GREETING_PHRASE =
+  "(?:selam(?:lar|un\\s*aleyk[üu]m|[üu]n\\s*aleyk[üu]m)?|sa|s\\.a\\.?|merhaba(?:lar)?|naber|ne\\s+haber|nas[ıi]ls[ıi]n(?:[ıi]z)?|iyi\\s+(?:g[üu]nler|ak[şs]amlar|geceler)|g[üu]nayd[ıi]n|hi|hey|hello|ass?alam[uo]?\\s*alaikum|how\\s+are\\s+you|what'?s\\s+up|good\\s+(?:morning|afternoon|evening))";
+
+const STANDALONE_GREETING_PATTERN = new RegExp(
+  `^${GREETING_PHRASE}(?:[\\s,]+${GREETING_PHRASE})?[\\s!?.😊🙂👋]*$`,
+  "iu",
+);
+
+/** Returns `true` iff the message is a standalone casual greeting with no Quran question yet. */
+export function detectStandaloneGreeting(text: string): boolean {
+  const normalized = text.trim();
+  if (normalized.length === 0 || normalized.length > 45) {
+    return false;
+  }
+  return STANDALONE_GREETING_PATTERN.test(normalized);
+}
+
+/** Returns a warm conversational greeting plus starter follow-up chips (zero unrelated verses). */
+export function buildGreetingResponse(language: SupportedLanguage): {
+  text: string;
+  suggestions: string[];
+} {
+  if (language === "en") {
+    return {
+      text: "Hello! I'm doing well, thank you. I'm AskQuran — whenever you're ready, ask any question and we can explore what the Quranic text says directly, verse by verse.",
+      suggestions: [
+        "Which verses speak about patience during hardship?",
+        "What does the Quran say about justice and others' rights?",
+        "What does the Quran say about gratitude?",
+      ],
+    };
+  }
+
+  return {
+    text: "Selam, iyiyim teşekkürler! Ben Kuran'a Sor — aklına takılan herhangi bir konuyu veya merak ettiğin bir ayeti yazabilirsin; hadis veya haricî rivayet karıştırmadan yalnızca Kur'an ayetleriyle birlikte inceleyelim.",
+    suggestions: [
+      "Zorluk anında sabır hakkında hangi ayetler vardır?",
+      "Kul hakkı ve adalet Kur'an'da nasıl geçer?",
+      "Kur'an'da şükür ile ilgili ayetler nelerdir?",
+    ],
+  };
 }
 
 /**

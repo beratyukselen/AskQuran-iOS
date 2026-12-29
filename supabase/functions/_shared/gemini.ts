@@ -1,4 +1,5 @@
-import type { ConversationMessage } from "./types.ts";
+import { buildQueryRewritePrompt } from "./prompts.ts";
+import type { ConversationMessage, SupportedLanguage } from "./types.ts";
 
 export const GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta";
 export const EMBEDDING_MODEL = "gemini-embedding-001";
@@ -21,6 +22,12 @@ export interface StreamAnswerParams {
 export interface GeminiRagClient {
   readonly model: string;
   embedQuery(query: string, signal?: AbortSignal): Promise<number[]>;
+  rewriteSearchQuery(
+    question: string,
+    history: readonly ConversationMessage[],
+    language: SupportedLanguage,
+    signal?: AbortSignal,
+  ): Promise<string>;
   streamAnswer(params: StreamAnswerParams): AsyncGenerator<GeminiStreamChunk>;
 }
 
@@ -195,6 +202,63 @@ export class HttpGeminiRagClient implements GeminiRagClient {
     return l2Normalize(values);
   }
 
+  /**
+   * Reformulates a follow-up question into a standalone search query using recent history.
+   * Falls back cleanly to the original question on any transient error.
+   */
+  async rewriteSearchQuery(
+    question: string,
+    history: readonly ConversationMessage[],
+    language: SupportedLanguage,
+    signal?: AbortSignal,
+  ): Promise<string> {
+    if (history.length === 0) {
+      return question;
+    }
+
+    const url = `${GEMINI_API_BASE}/models/${encodeURIComponent(this.model)}:generateContent`;
+    const prompt = buildQueryRewritePrompt(question, history, language);
+
+    try {
+      const response = await this.fetchImpl(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": this.apiKey,
+        },
+        body: JSON.stringify({
+          contents: [{ role: "user", parts: [{ text: prompt }] }],
+          generationConfig: {
+            temperature: 0.0,
+            maxOutputTokens: 96,
+          },
+        }),
+        signal,
+      });
+
+      if (!response.ok) {
+        return question;
+      }
+
+      const json = (await response.json()) as GeminiSsePayload;
+      const parts = json.candidates?.[0]?.content?.parts ?? [];
+      const rewritten = parts
+        .filter((part) => part.thought !== true && typeof part.text === "string")
+        .map((part) => part.text ?? "")
+        .join(" ")
+        .trim()
+        .replace(/^["'`]+|["'`]+$/g, "")
+        .replace(/\s+/g, " ");
+
+      if (rewritten.length >= 3 && rewritten.length <= 300) {
+        return rewritten;
+      }
+      return question;
+    } catch {
+      return question;
+    }
+  }
+
   async *streamAnswer(params: StreamAnswerParams): AsyncGenerator<GeminiStreamChunk> {
     const url = `${GEMINI_API_BASE}/models/${encodeURIComponent(params.model)}:streamGenerateContent?alt=sse`;
 
@@ -221,9 +285,9 @@ export class HttpGeminiRagClient implements GeminiRagClient {
         },
         contents,
         generationConfig: {
-          temperature: 0.2,
+          temperature: 0.25,
           topP: 0.85,
-          maxOutputTokens: 1024,
+          maxOutputTokens: 1280,
         },
       }),
       signal: params.signal,

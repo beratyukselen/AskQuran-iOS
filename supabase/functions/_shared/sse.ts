@@ -1,10 +1,17 @@
-import type { AskCitationsEvent, AskDeltaEvent, AskDoneEvent, AskErrorEvent, AskMetaEvent } from "./types.ts";
+import type {
+  AskCitationsEvent,
+  AskDeltaEvent,
+  AskDoneEvent,
+  AskErrorEvent,
+  AskFollowUpsEvent,
+  AskMetaEvent,
+} from "./types.ts";
 
 export const CORS_HEADERS: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
     "authorization, x-client-info, apikey, content-type, accept, x-askquran-client-id",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
 };
 
 export const SSE_HEADERS: Record<string, string> = {
@@ -17,12 +24,13 @@ export const SSE_HEADERS: Record<string, string> = {
 
 const encoder = new TextEncoder();
 
-export type SseEventName = "meta" | "delta" | "citations" | "done" | "error";
+export type SseEventName = "meta" | "delta" | "citations" | "followups" | "done" | "error";
 
 export type SseEventPayloadMap = {
   meta: AskMetaEvent;
   delta: AskDeltaEvent;
   citations: AskCitationsEvent;
+  followups: AskFollowUpsEvent;
   done: AskDoneEvent;
   error: AskErrorEvent;
 };

@@ -13,8 +13,11 @@ struct ChatMessageRowView: View {
     let language: SupportedLanguage
     let showArabicText: Bool
     let bookmarkedIdentifiers: Set<String>
+    let isLatestMessage: Bool
+    let isConversationStreaming: Bool
     let onOpenVerseContext: (VerseReference) -> Void
     let onToggleBookmark: (VerseReference) -> Void
+    let onSelectFollowUp: (String) -> Void
     let onRetry: () -> Void
     let onReport: () -> Void
 
@@ -98,8 +101,57 @@ struct ChatMessageRowView: View {
             if shouldShowActionBar {
                 actionFooter
             }
+
+            if shouldShowFollowUps {
+                followUpsSection
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var shouldShowFollowUps: Bool {
+        isLatestMessage
+            && !isConversationStreaming
+            && !message.isCrisisGuardrail
+            && message.status == .completed
+            && !message.followUpSuggestions.isEmpty
+    }
+
+    private var followUpsSection: some View {
+        VStack(alignment: .leading, spacing: AppSpacing.xs) {
+            Text("chat.followups.header")
+                .font(AppTypography.citationBadge)
+                .foregroundStyle(AppColors.secondaryText)
+                .padding(.top, AppSpacing.xs)
+
+            ForEach(message.followUpSuggestions, id: \.self) { suggestion in
+                Button {
+                    onSelectFollowUp(suggestion)
+                } label: {
+                    HStack(spacing: AppSpacing.xs) {
+                        Image(systemName: "arrow.turn.down.right")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(AppColors.accent)
+                            .accessibilityHidden(true)
+
+                        Text(suggestion)
+                            .font(AppTypography.footnote)
+                            .foregroundStyle(AppColors.primaryText)
+                            .multilineTextAlignment(.leading)
+
+                        Spacer(minLength: AppSpacing.xs)
+                    }
+                    .padding(.horizontal, AppSpacing.sm)
+                    .padding(.vertical, AppSpacing.xs + 2)
+                    .background(AppColors.surface, in: RoundedRectangle(cornerRadius: AppRadius.md))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: AppRadius.md)
+                            .strokeBorder(AppColors.accent.opacity(0.22), lineWidth: 0.75)
+                    )
+                }
+                .buttonStyle(.plain)
+            }
+        }
     }
 
     private var versesSection: some View {

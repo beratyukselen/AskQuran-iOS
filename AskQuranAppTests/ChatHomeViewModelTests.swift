@@ -100,6 +100,14 @@ struct ChatHomeViewModelTests {
                 continuation.yield(.delta("Kur'an metnine göre zina yasaktır [[17:32]]. "))
                 continuation.yield(.delta("Ayrıca sabır vurgulanır [[2:153]]."))
                 continuation.yield(.citations(["17:32", "2:153", "1:99"]))
+                continuation.yield(
+                    .followUps([
+                        "Zina sonrası tövbe nasıl anlatılır?",
+                        "İffetle ilgili diğer ayetler neler?",
+                        "Üçüncü öneri?",
+                        "Dördüncü elenmeli?",
+                    ])
+                )
                 continuation.yield(.done(finishReason: "STOP"))
                 continuation.finish()
             }
@@ -127,6 +135,14 @@ struct ChatHomeViewModelTests {
         #expect(assistant.citedReferences.map(\.identifier) == ["17:32", "2:153"])
         #expect(assistant.hydratedVerses.map(\.reference.identifier) == ["17:32", "2:153"])
         #expect(assistant.hydratedVerses[0].translatorID == 105)
+        #expect(
+            assistant.followUpSuggestions
+                == [
+                    "Zina sonrası tövbe nasıl anlatılır?",
+                    "İffetle ilgili diğer ayetler neler?",
+                    "Üçüncü öneri?",
+                ]
+        )
         #expect(!assistant.hydratedVerses[0].arabicText.isEmpty)
         #expect(!assistant.hydratedVerses[0].translationText.isEmpty)
 

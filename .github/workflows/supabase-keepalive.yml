@@ -1,0 +1,19 @@
+name: Supabase Keep-Alive
+
+on:
+  schedule:
+    # Ping every 3 days at 09:00 UTC so the Supabase Free-Tier PostgreSQL instance
+    # never auto-pauses due to 7-day inactivity. Zero Gemini API calls are made.
+    - cron: "0 9 */3 * *"
+  workflow_dispatch:
+
+jobs:
+  ping-bff-health:
+    name: Ping AskQuran BFF Health Endpoint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Probe GET /functions/v1/ask (touches PostgreSQL with zero LLM spend)
+        run: |
+          response=$(curl --silent --show-error --fail --max-time 30 \
+            https://dxmayexzzvfbvxpqcnig.supabase.co/functions/v1/ask)
+          echo "Health response: $response"

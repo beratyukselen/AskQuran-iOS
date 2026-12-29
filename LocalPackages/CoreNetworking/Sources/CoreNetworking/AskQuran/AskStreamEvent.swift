@@ -46,6 +46,7 @@ public enum AskStreamEvent: Sendable, Equatable {
     case meta(AskStreamMetadata)
     case delta(String)
     case citations([String])
+    case followUps([String])
     case done(finishReason: String)
     case serverError(code: String, message: String)
 }
@@ -58,6 +59,10 @@ public enum AskStreamEventDecoder: Sendable {
 
     private struct CitationsPayload: Decodable {
         let references: [String]
+    }
+
+    private struct FollowUpsPayload: Decodable {
+        let suggestions: [String]
     }
 
     private struct DonePayload: Decodable {
@@ -87,6 +92,9 @@ public enum AskStreamEventDecoder: Sendable {
             case "citations":
                 let citations = try decoder.decode(CitationsPayload.self, from: payloadData)
                 return .citations(citations.references)
+            case "followups":
+                let followUps = try decoder.decode(FollowUpsPayload.self, from: payloadData)
+                return .followUps(followUps.suggestions)
             case "done":
                 let done = try decoder.decode(DonePayload.self, from: payloadData)
                 return .done(finishReason: done.finishReason)

@@ -1,6 +1,8 @@
 import {
   buildCrisisResponse,
+  buildGreetingResponse,
   detectCrisisIntent,
+  detectStandaloneGreeting,
   SlidingWindowRateLimiter,
   validateAskRequest,
   validateReportRequest,
@@ -28,7 +30,7 @@ Deno.test("validateAskRequest normalizes whitespace, clamps history, and rejects
   assertEquals(valid.history.length, 5); // last 6 items minus ignored `system` role
   assertEquals(valid.history[0].content, "3");
 
-  assertThrows(() => validateAskRequest({ question: "hi" }), "at least 3");
+  assertThrows(() => validateAskRequest({ question: "a" }), "at least 2");
   assertThrows(() => validateAskRequest({ question: "valid question", language: "de" }), "tr");
   assertThrows(() => validateAskRequest(null), "JSON object");
 });
@@ -90,4 +92,20 @@ Deno.test("SlidingWindowRateLimiter enforces limit and recovers after window ela
 
   // After window slides past first request (1000 + 10000 = 11000)
   assert(limiter.check("client-1", 11_001).allowed);
+});
+
+Deno.test("detectStandaloneGreeting matches casual greetings without catching real Quran questions", () => {
+  assert(detectStandaloneGreeting("naber"));
+  assert(detectStandaloneGreeting("Selam!"));
+  assert(detectStandaloneGreeting("Merhaba nasılsın?"));
+  assert(detectStandaloneGreeting("sa"));
+  assert(detectStandaloneGreeting("Hello!"));
+  assert(detectStandaloneGreeting("Hi"));
+
+  assert(!detectStandaloneGreeting("Selam, zina günah mı?"));
+  assert(!detectStandaloneGreeting("Merhaba sabır ayetlerini yazar mısın?"));
+  assert(!detectStandaloneGreeting("Hi what does the Quran say about patience?"));
+
+  assertEquals(buildGreetingResponse("tr").suggestions.length, 3);
+  assertEquals(buildGreetingResponse("en").suggestions.length, 3);
 });

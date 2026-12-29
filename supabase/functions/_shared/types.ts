@@ -48,6 +48,7 @@ export interface SemanticCacheHit {
   question_text: string;
   answer_markdown: string;
   cited_references: string[];
+  follow_up_suggestions?: string[];
   model_name: string;
   similarity: number;
 }
@@ -66,6 +67,10 @@ export interface AskDeltaEvent {
 
 export interface AskCitationsEvent {
   references: string[];
+}
+
+export interface AskFollowUpsEvent {
+  suggestions: string[];
 }
 
 export interface AskDoneEvent {

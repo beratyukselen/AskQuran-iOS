@@ -50,6 +50,7 @@ struct ChatMessage: Identifiable, Sendable, Equatable {
     var text: String
     var citedReferences: [VerseReference]
     var hydratedVerses: [Verse]
+    var followUpSuggestions: [String]
     var status: ChatMessageStatus
     var isCrisisGuardrail: Bool
     var wasCached: Bool
@@ -61,6 +62,7 @@ struct ChatMessage: Identifiable, Sendable, Equatable {
         text: String,
         citedReferences: [VerseReference] = [],
         hydratedVerses: [Verse] = [],
+        followUpSuggestions: [String] = [],
         status: ChatMessageStatus = .completed,
         isCrisisGuardrail: Bool = false,
         wasCached: Bool = false,
@@ -71,6 +73,7 @@ struct ChatMessage: Identifiable, Sendable, Equatable {
         self.text = text
         self.citedReferences = citedReferences
         self.hydratedVerses = hydratedVerses
+        self.followUpSuggestions = followUpSuggestions
         self.status = status
         self.isCrisisGuardrail = isCrisisGuardrail
         self.wasCached = wasCached

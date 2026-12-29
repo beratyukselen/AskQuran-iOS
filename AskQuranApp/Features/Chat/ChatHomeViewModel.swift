@@ -302,6 +302,16 @@ final class ChatHomeViewModel {
                         targetLanguage: requestLanguage
                     )
 
+                case .followUps(let suggestions):
+                    let cleaned =
+                        suggestions
+                        .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                        .filter { !$0.isEmpty }
+                        .prefix(3)
+                    updateMessage(id: assistantMessageID) { message in
+                        message.followUpSuggestions = Array(cleaned)
+                    }
+
                 case .done:
                     var finalReferences: [VerseReference] = []
                     updateMessage(id: assistantMessageID) { message in
