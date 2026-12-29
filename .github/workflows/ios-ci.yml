@@ -12,31 +12,21 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  swift-packages-and-lint:
-    name: Swift Packages & Format Lint
-    runs-on: macos-15
+  backend-and-corpus:
+    name: Backend, Corpus & Localization
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-
-      - name: Print toolchain versions
-        run: |
-          xcodebuild -version
-          swift --version
-
-      - name: Test QuranCore package
-        run: swift test --package-path LocalPackages/QuranCore
-
-      - name: Test CoreNetworking package
-        run: swift test --package-path LocalPackages/CoreNetworking
-
-      - name: Test DesignSystem package
-        run: swift test --package-path LocalPackages/DesignSystem
 
       - name: Test corpus builder scripts and verify bundled quran.sqlite
         run: |
           python3 -m unittest discover -s scripts/tests -v
           python3 scripts/build_quran_corpus.py verify --database AskQuranApp/Resources/quran.sqlite
+
+      - name: Audit String Catalog (100% en & tr coverage)
+        run: |
+          python3 -c "import json, re; from pathlib import Path; catalog = json.loads(Path('AskQuranApp/Resources/Localizable.xcstrings').read_text(encoding='utf-8')); strings = catalog['strings']; missing_lang = [k for k, v in strings.items() if set(v.get('localizations', {}).keys()) != {'en', 'tr'}]; assert not missing_lang, f'Missing en/tr: {missing_lang}'; used = set(); pat = re.compile(r'\"((?:app|bookmarks|chat|common|history|library|report|settings|verse|verse_context)\.[a-z0-9_.]+)\"'); [used.update(pat.findall(p.read_text(encoding='utf-8'))) for p in Path('AskQuranApp').rglob('*.swift')]; missing = sorted(used - set(strings.keys())); assert not missing, f'Missing keys: {missing}'; print(f'String Catalog OK: {len(strings)} entries, {len(used)} referenced keys.')"
 
       - name: Setup Deno for Supabase Edge Function tests
         uses: denoland/setup-deno@v2
@@ -47,6 +37,24 @@ jobs:
         run: |
           deno check supabase/functions/ask/index.ts supabase/functions/report/index.ts
           deno test supabase/functions
+
+  ios-build-and-test:
+    name: iOS Packages, Lint & Simulator Tests
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Print toolchain versions
+        run: |
+          xcodebuild -version
+          swift --version
+
+      - name: Test Local Swift Packages
+        run: |
+          swift test --package-path LocalPackages/QuranCore
+          swift test --package-path LocalPackages/CoreNetworking
+          swift test --package-path LocalPackages/DesignSystem
 
       - name: Run swift-format lint
         run: |
@@ -71,18 +79,6 @@ jobs:
             echo "SwiftLint not preinstalled; skipping optional SwiftLint step."
           fi
 
-  ios-app-build-and-test:
-    name: iOS App Build & Unit Tests
-    runs-on: macos-15
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Print toolchain versions
-        run: |
-          xcodebuild -version
-          swift --version
-
       - name: Resolve available iPhone Simulator
         id: simulator
         run: |
@@ -97,4 +93,5 @@ jobs:
             -scheme AskQuranApp \
             -destination "platform=iOS Simulator,id=${{ steps.simulator.outputs.udid }}" \
             -only-testing:AskQuranAppTests \
+            -parallel-testing-enabled NO \
             CODE_SIGNING_ALLOWED=NO
